@@ -10,6 +10,9 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 ### Changed
 - Renamed to **PC Setup Helper**, developed by Katherina X. Kexin. The old startup entry and process name are migrated automatically.
 - Licence: GPL-3.0.
+### Fixed
+- "&" in page names (e.g. "Keyboard & hotkeys") showed as an underline.
+- Start-with-Windows was dropped when migrating from the old app name; it is now carried over.
 
 ### Planned
 - Permission ledger, safe cleaner (see docs/ROADMAP.md); log rotation for `logs/app.log`.

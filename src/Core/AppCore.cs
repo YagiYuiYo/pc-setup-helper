@@ -222,11 +222,14 @@ namespace KPSH
         /// <summary>Removes the startup entries of the older stand-alone helpers this app replaces.</summary>
         public static void RemoveOldHelpers()
         {
+            bool hadOldApp = false;
             using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
             {
                 foreach (var old in new[] { "InputHelper", "SideButtonHelper", "KatherinasPCSetupHelper" })
-                    if (k.GetValue(old) != null) { k.DeleteValue(old, false); Log.Info("app", "removed old startup entry " + old); }
+                    if (k.GetValue(old) != null) { k.DeleteValue(old, false); Log.Info("app", "removed old startup entry " + old); if (old == "KatherinasPCSetupHelper") hadOldApp = true; }
             }
+            // The earlier build started with Windows: carry that choice over to the renamed app.
+            if (hadOldApp && !Enabled) { Enabled = true; Log.Info("app", "start with Windows carried over from the earlier build"); }
             try
             {
                 using (var s = new System.Management.ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='powershell.exe'"))

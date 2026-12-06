@@ -149,7 +149,7 @@ namespace KPSH
 
         public static Button MakeButton(string text, Action a)
         {
-            var b = new Button { Text = text, Font = Theme.Body, AutoSize = true, Padding = new Padding(10, 3, 10, 3), Margin = new Padding(0, 0, 10, 0),
+            var b = new Button { UseMnemonic = false, Text = text, Font = Theme.Body, AutoSize = true, Padding = new Padding(10, 3, 10, 3), Margin = new Padding(0, 0, 10, 0),
                                  FlatStyle = FlatStyle.Flat, BackColor = Theme.AccentLight, ForeColor = Theme.Accent, Cursor = Cursors.Hand };
             b.FlatAppearance.BorderColor = Theme.Accent;
             b.Click += delegate { try { a(); } catch (Exception ex) { Log.Error("ui", text, ex); MessageBox.Show(ex.Message, App.Name); } };

@@ -80,7 +80,7 @@ namespace KPSH
                 var card = new Panel { Height = 78, Margin = new Padding(0, 5, 0, 5), BackColor = Theme.Card };
                 card.Paint += (s, e) => { using (var pen = new Pen(Theme.Border)) e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1); };
                 var icon = new Label { UseMnemonic = false, Text = mod.Glyph, Font = new Font("Segoe MDL2 Assets", 18f), ForeColor = Theme.Accent, AutoSize = true, Location = new Point(16, 22) };
-                var t = new LinkLabel { Text = mod.Title, Font = Theme.H2, AutoSize = true, Location = new Point(60, 12), LinkColor = Theme.Text, ActiveLinkColor = Theme.Accent, LinkBehavior = LinkBehavior.HoverUnderline };
+                var t = new LinkLabel { UseMnemonic = false, Text = mod.Title, Font = Theme.H2, AutoSize = true, Location = new Point(60, 12), LinkColor = Theme.Text, ActiveLinkColor = Theme.Accent, LinkBehavior = LinkBehavior.HoverUnderline };
                 t.Click += delegate { ShowPage(mod.Id); };
                 var st = new Label { UseMnemonic = false, Font = Theme.Body, AutoSize = true, Location = new Point(60, 44) };
                 Action upd = () => { st.Text = mod.Status; st.ForeColor = mod.Enabled ? Theme.Good : Theme.Muted; };
