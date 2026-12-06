@@ -1,0 +1,159 @@
+// Keyboard: key remaps for the Cherry keyboard (no media keys) + the interactive map and hotkey list.
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace KPSH
+{
+    public class KeyboardModule : ModuleBase
+    {
+        public override string Id { get { return "keyboard"; } }
+        public override string Title { get { return "Keyboard & hotkeys"; } }
+        public override string Summary { get { return "Your key remaps and every hotkey in one place. Press keys to see them light up; hold Ctrl, Alt, Shift, Win or Menu to see what they combine with."; } }
+        public override string Glyph { get { return ""; } }
+
+        const byte VK_PRIOR = 0x21, VK_NEXT = 0x22, VK_INSERT = 0x2D, VK_PAUSE = 0x13, VK_SCROLL = 0x91, VK_APPS = 0x5D;
+        const byte VK_MUTE = 0xAD, VK_VOLDOWN = 0xAE, VK_VOLUP = 0xAF, VK_NEXTTRACK = 0xB0, VK_PLAYPAUSE = 0xB3;
+        const int VolumeRepeatMs = 100;
+
+        readonly bool[] swallowed = new bool[256];
+        bool menuDown, menuUsed; int lastVolTick;
+
+        protected override void OnInit() { Hooks.AddKeyHandler(OnKey); }
+
+        // ---------------- remap logic ----------------
+        bool OnKey(int msg, Native.KBLL k)
+        {
+            if (!Enabled) return false;
+            bool down = msg == Native.WM_KEYDOWN || msg == Native.WM_SYSKEYDOWN, up = msg == Native.WM_KEYUP || msg == Native.WM_SYSKEYUP;
+            int vk = (int)k.vk;
+
+            if (vk == VK_APPS)                                  // Menu: tap = next track, hold = volume modifier
+            {
+                if (down && !menuDown) { menuDown = true; menuUsed = false; }
+                else if (up) { bool used = menuUsed; menuDown = false; if (!used) Send(VK_NEXTTRACK); }
+                return true;
+            }
+            if (menuDown && (vk == VK_PRIOR || vk == VK_NEXT))
+            {
+                if (down)
+                {
+                    menuUsed = true;
+                    int now = Environment.TickCount;
+                    if (unchecked(now - lastVolTick) >= VolumeRepeatMs) { lastVolTick = now; Send(vk == VK_PRIOR ? VK_VOLUP : VK_VOLDOWN); }
+                }
+                return true;
+            }
+            if (vk == VK_SCROLL || vk == VK_PAUSE || (vk == VK_INSERT && (k.flags & 1) != 0))
+            {
+                if (down)
+                {
+                    if (swallowed[vk]) return true;              // auto-repeat while held
+                    if (Hooks.ModifiersDown()) return false;     // keep Win+Pause, Ctrl+Break, Shift+Ins, Ctrl+Ins
+                    swallowed[vk] = true;
+                    if (vk == VK_SCROLL) Send(VK_MUTE);
+                    else if (vk == VK_PAUSE) Send(VK_PLAYPAUSE);
+                    return true;                                 // Insert: simply blocked
+                }
+                if (up && swallowed[vk]) { swallowed[vk] = false; return true; }
+            }
+            return false;
+        }
+
+        static void Send(byte vk) { App.OnUi(() => Hooks.Tap(vk)); }
+
+        // ---------------- what each key means now (for the drawing) ----------------
+        public Dictionary<string, KeyMeaning> Meanings()
+        {
+            var m = new Dictionary<string, KeyMeaning>();
+            m["ScrLk"] = new KeyMeaning("Mute", "Mute / unmute sound. (This app)", KeyKind.Remapped);
+            m["Pause"] = new KeyMeaning("Play", "Play / pause music or video. Win+Pause and Ctrl+Break still work. (This app)", KeyKind.Remapped);
+            m["Menu"] = new KeyMeaning("Next", "Tap = next track. Hold + Page Up / Page Down = volume up / down. (This app)", KeyKind.Remapped);
+            m["PgUp"] = new KeyMeaning("Vol+", "Page Up. With Menu held: volume up (+2 per step). (This app)", KeyKind.Remapped);
+            m["PgDn"] = new KeyMeaning("Vol-", "Page Down. With Menu held: volume down (-2 per step). (This app)", KeyKind.Remapped);
+            m["Ins"] = new KeyMeaning("off", "Disabled so overwrite mode cannot switch on by accident. Shift+Ins (paste) and Ctrl+Ins (copy) still work. (This app)", KeyKind.Disabled);
+            m["F12"] = new KeyMeaning("Chrome", "Kept for Chrome (developer tools). Do not reuse. (Chrome)", KeyKind.Reserved);
+            m["F"] = new KeyMeaning("", "With Ctrl+Alt: camera refocus. (This app)", KeyKind.Normal);
+            m["L"] = new KeyMeaning("", "With Ctrl+Alt: camera focus lock / unlock. (This app)", KeyKind.Normal);
+            m["LCtrl"] = new KeyMeaning("", "Ctrl+Shift = switch English / Sogou. Tap Ctrl alone = show where the mouse pointer is (Windows).", KeyKind.Normal);
+            m["RCtrl"] = m["LCtrl"];
+            m["Caps"] = new KeyMeaning("", "Unchanged (capitals).", KeyKind.Normal);
+            return m;
+        }
+
+        // ---------------- every hotkey to remember ----------------
+        public static List<HotkeyDef> AllHotkeys()
+        {
+            return new List<HotkeyDef> {
+                new HotkeyDef("Ctrl + Alt + F", "Camera: refocus (then lock)", "This app", "Image blurs briefly, sharp within ~4 s", "Ctrl", "Alt", "F"),
+                new HotkeyDef("Ctrl + Alt + L", "Camera: lock / unlock focus", "This app", "", "Ctrl", "Alt", "L"),
+                new HotkeyDef("Scroll Lock", "Mute / unmute", "This app", "", "ScrLk"),
+                new HotkeyDef("Pause", "Play / pause media", "This app", "", "Pause"),
+                new HotkeyDef("Menu (tap)", "Next track", "This app", "", "Menu"),
+                new HotkeyDef("Menu + Page Up", "Volume up", "This app", "+2 per press; hold: repeats every 0.1 s after 0.5 s", "Menu", "PgUp"),
+                new HotkeyDef("Menu + Page Down", "Volume down", "This app", "-2 per press; hold: repeats every 0.1 s after 0.5 s", "Menu", "PgDn"),
+                new HotkeyDef("Insert", "Does nothing (overwrite mode blocked)", "This app", "Shift+Ins paste and Ctrl+Ins copy still work", "Ins"),
+                new HotkeyDef("Mouse button 5 / 4", "Page Up / Page Down in the window under the cursor", "This app", "Hold to repeat"),
+                new HotkeyDef("Ctrl + Shift", "Switch English <-> Sogou", "Windows", "Press and release together", "Ctrl", "Shift"),
+                new HotkeyDef("Ctrl (tap alone)", "Show where the mouse pointer is", "Windows", "", "Ctrl"),
+                new HotkeyDef("F12", "Developer tools", "Chrome", "Reserved: do not reuse", "F12"),
+                new HotkeyDef("Alt + R", "AMD overlay", "AMD Software", "Other AMD Ctrl+Shift keys were switched off", "Alt", "R"),
+                new HotkeyDef("Ctrl + Alt + G", "AMD: start/stop streaming", "AMD Software", "Still bound", "Ctrl", "Alt", "G"),
+                new HotkeyDef("Alt + A", "Screenshot", "WeChat", "", "Alt", "A"),
+                new HotkeyDef("Ctrl + Alt + W", "Show WeChat", "WeChat", "", "Ctrl", "Alt", "W"),
+                new HotkeyDef("Win + Shift + S", "Screen snip", "Windows", "", "Win", "Shift", "S"),
+                new HotkeyDef("Win + V", "Clipboard history", "Windows", "", "Win", "V"),
+                new HotkeyDef("Win + D", "Show desktop", "Windows", "", "Win", "D"),
+                new HotkeyDef("Win + E", "File Explorer", "Windows", "", "Win", "E"),
+                new HotkeyDef("Win + L", "Lock the PC", "Windows", "", "Win", "L"),
+                new HotkeyDef("Win + Space", "Pick input method from a list", "Windows", "", "Win", "Space"),
+                new HotkeyDef("Win + . (period)", "Emoji panel", "Windows", "", "Win", ".")
+            };
+        }
+
+        public override string Status { get { return Enabled ? "Remaps on: ScrLk mute, Pause play, Menu next/volume, Insert off" : "Remaps off (keys behave normally)"; } }
+
+        public override Control CreatePage()
+        {
+            var p = new PageBuilder();
+            p.Header(Title, Summary);
+            p.Toggle("Key remaps", "Scroll Lock = mute, Pause = play/pause, Menu = next track (hold + PgUp/PgDn = volume), Insert = off.", Enabled, v => Enabled = v);
+
+            p.Section("Your keyboard");
+            var kv = new KeyboardView(Meanings(), AllHotkeys());
+            p.Full(kv);
+            p.Panel.Resize += delegate { kv.Height = Math.Max(240, Math.Min(380, (int)(kv.Width / 22.5f * 6.5f) + 6)); };
+            kv.Height = 300;
+
+            var legend = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 4, 0, 6) };
+            legend.Controls.Add(Swatch(Theme.AccentLight, Theme.Accent, "New job (this app)"));
+            legend.Controls.Add(Swatch(Color.FromArgb(236, 236, 238), Color.FromArgb(150, 150, 160), "Switched off"));
+            legend.Controls.Add(Swatch(Color.FromArgb(255, 243, 222), Theme.Warn, "Kept for another app"));
+            legend.Controls.Add(Swatch(Color.FromArgb(46, 170, 96), Color.FromArgb(20, 120, 60), "Pressed now"));
+            legend.Controls.Add(Swatch(Color.White, Color.FromArgb(0, 150, 170), "Completes a hotkey with what you hold"));
+            p.Panel.Controls.Add(legend);
+            p.Note("Hover over a key to read what it does. The drawing reacts to your real keyboard while this page is open; several keys at once are shown together.");
+
+            p.Section("Hotkeys to remember");
+            var lv = p.Table(new[] { "Keys", "What it does", "From", "Notes" }, new[] { 170, 330, 120, 300 }, 420);
+            foreach (var h in AllHotkeys())
+            {
+                var it = new ListViewItem(new[] { h.Keys, h.Action, h.Source, h.Notes });
+                if (h.Source == "This app") it.ForeColor = Theme.Accent;
+                lv.Items.Add(it);
+            }
+            return p.Panel;
+        }
+
+        static Control Swatch(Color fill, Color border, string text)
+        {
+            var pnl = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 0, 18, 0) };
+            var box = new Panel { Width = 16, Height = 16, BackColor = fill, Margin = new Padding(0, 3, 6, 0) };
+            box.Paint += (s, e) => { using (var pen = new Pen(border, 2)) e.Graphics.DrawRectangle(pen, 1, 1, 13, 13); };
+            pnl.Controls.Add(box);
+            pnl.Controls.Add(new Label { UseMnemonic = false, Text = text, Font = Theme.Small, ForeColor = Theme.Muted, AutoSize = true, Margin = new Padding(0, 3, 0, 0) });
+            return pnl;
+        }
+    }
+}

@@ -1,0 +1,7 @@
+# build output
+*.exe
+build-log.txt
+# personal data stays on the PC
+data/
+logs/
+scripts/input-methods-backup.json

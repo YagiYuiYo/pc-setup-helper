@@ -1,0 +1,82 @@
+// The building block of the app. Every feature is a module: copy Modules\TemplateModule.cs to make a new one.
+using System;
+using System.Collections.Generic;
+using System.Windows.Forms;
+
+namespace KPSH
+{
+    public abstract class ModuleBase
+    {
+        /// <summary>Short unique key, used for settings (e.g. "camera").</summary>
+        public abstract string Id { get; }
+        /// <summary>Name shown in the left menu.</summary>
+        public abstract string Title { get; }
+        /// <summary>One line shown under the page title and on the Overview.</summary>
+        public abstract string Summary { get; }
+        /// <summary>Icon from the Windows "Segoe MDL2 Assets" font.</summary>
+        public virtual string Glyph { get { return ""; } }
+        /// <summary>False for information pages that have nothing to switch off.</summary>
+        public virtual bool CanDisable { get { return true; } }
+        protected virtual bool DefaultEnabled { get { return true; } }
+
+        bool enabled;
+        public bool Enabled
+        {
+            get { return enabled; }
+            set
+            {
+                if (enabled == value) return;
+                enabled = value; Settings.Set(Id + ".enabled", value);
+                try { if (value) OnEnable(); else OnDisable(); } catch (Exception ex) { Log.Error(Id, "switch", ex); }
+                Log.Info(Id, value ? "switched on" : "switched off");
+                App.RaiseStatusChanged();
+            }
+        }
+
+        public void Init()
+        {
+            enabled = !CanDisable || Settings.GetBool(Id + ".enabled", DefaultEnabled);
+            try { OnInit(); if (enabled) OnEnable(); } catch (Exception ex) { Log.Error(Id, "start", ex); }
+        }
+
+        protected virtual void OnInit() { }
+        protected virtual void OnEnable() { }
+        protected virtual void OnDisable() { }
+        public virtual void Shutdown() { }
+        /// <summary>One-line live status for the Overview page.</summary>
+        public virtual string Status { get { return Enabled ? "On" : "Off"; } }
+        /// <summary>Extra tray-menu entries (optional).</summary>
+        public virtual IEnumerable<ToolStripItem> TrayItems() { return new ToolStripItem[0]; }
+        /// <summary>Builds this module's page. Called once, the first time the page is opened.</summary>
+        public abstract Control CreatePage();
+    }
+
+    public static class App
+    {
+        public const string Name = "PC Setup Helper";
+        public const string Developer = "Katherina X. Kexin";
+        public const string Version = "0.2.0-dev";
+        public static readonly List<ModuleBase> Modules = new List<ModuleBase>();
+        public static NotifyIcon Tray;
+        public static Control Ui;                 // used to run code on the UI thread
+        public static event Action StatusChanged;
+
+        public static void RaiseStatusChanged() { var h = StatusChanged; if (h != null) h(); }
+
+        public static void Notify(string text)
+        {
+            if (Tray != null) Tray.ShowBalloonTip(2500, Name, text, ToolTipIcon.None);
+        }
+
+        public static void OnUi(Action a)
+        {
+            if (Ui != null && Ui.IsHandleCreated) Ui.BeginInvoke(a); else a();
+        }
+
+        public static T Get<T>() where T : ModuleBase
+        {
+            foreach (var m in Modules) { var t = m as T; if (t != null) return t; }
+            return null;
+        }
+    }
+}
