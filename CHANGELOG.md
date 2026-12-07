@@ -21,6 +21,11 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
   - The camera hotkeys can now be changed in the app.
 - Keyboard map: every key label fits on one line (font shrinks to fit), the full numpad is visible, and F12 no longer carries a "Chrome" label.
 - The start-with-Windows entry follows the app if its folder moves.
+- **Camera** (was "Camera focus") now has second-level tabs:
+  - Focus: as before, plus a lens-position slider (moving it sets focus by hand and locks it).
+  - Image & exposure: every control the camera allows, at its full range: exposure (shutter time, 1/8192 s to 1/2 s on the UGREEN 2K), gain (ISO), brightness, backlight compensation, anti-flicker, white balance, saturation, hue, contrast, gamma, sharpness. Auto/manual where the camera supports it, Default per control, Reset all. "Keep these settings" re-applies them after sleep, re-plugging or another app's change - the fix for exposure the camera gets wrong.
+  - Features: the camera is scanned each time it connects (and on "Scan again"); lists what is supported (range, default, mode, current value) and what is not, with the reason (e.g. aperture: fixed lens; metering mode: not in the UVC standard).
+  - Sliders ignore the mouse wheel, so scrolling the page never changes a camera setting.
 - Sogou guard records install attempts silently (no pop-up per attempt). A new **Report** button groups the log by source (program and update task) and by day; "Open attempt log" moved next to it.
 ### Planned
 - Permission ledger, safe cleaner (see docs/ROADMAP.md); log rotation for `logs/app.log`.

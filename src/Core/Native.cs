@@ -73,6 +73,14 @@ namespace KPSH
             [PreserveSig] int Get(int p, out int val, out int flags);
         }
 
+        [ComImport, Guid("C6E13360-30AC-11d0-A18C-00A0C9118956"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        public interface IAMVideoProcAmp
+        {
+            [PreserveSig] int GetRange(int p, out int min, out int max, out int step, out int def, out int caps);
+            [PreserveSig] int Set(int p, int val, int flags);
+            [PreserveSig] int Get(int p, out int val, out int flags);
+        }
+
         public static bool KeyIsDown(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 
         public static string WindowTitle(IntPtr h)

@@ -1,6 +1,7 @@
 // Camera: helps the UGREEN Camera 2K focus. The camera's own autofocus logic lives in its firmware;
 // this module can only switch focus between Auto/Manual and set the lens position (0-1023).
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
@@ -99,8 +100,9 @@ namespace KPSH
     public class CameraModule : ModuleBase
     {
         public override string Id { get { return "camera"; } }
-        public override string Title { get { return "Camera focus"; } }
-        public override string Summary { get { return "Refocus or lock the UGREEN webcam's focus with a hotkey. Locking stops the lens hunting in low light during calls."; } }
+        public override string Title { get { return "Camera"; } }
+        public override string Summary { get { return "Focus, exposure, white balance and every other control the webcam allows. Scanned each time the camera connects."; } }
+        const string FocusSummary = "Refocus or lock the UGREEN webcam's focus with a hotkey. Locking stops the lens hunting in low light during calls.";
         public override string Glyph { get { return ""; } }
 
         const int SettleMs = 4000, Nudge = 200;
@@ -115,6 +117,7 @@ namespace KPSH
             lockedValue = Settings.GetInt("camera.lockedValue", -1);
             autoLock = Settings.GetBool("camera.autoLockAfterRefocus", true);
             if (lockedValue < 0) locked = false;
+            keepImage = Settings.GetBool("camera.keepImage", false);
             watch.Interval = 5000; watch.Tick += delegate { Watchdog(); };
             settle.Tick += delegate { SettleTick(); };
         }
@@ -165,6 +168,7 @@ namespace KPSH
             hk = new HotkeyWindow();
             RegisterHotkeys();
             watch.Start(); Watchdog();
+            if (props == null) Scan();
         }
 
         protected override void OnDisable()
@@ -225,7 +229,10 @@ namespace KPSH
         {
             if (refocusing) return;
             int v; bool a;
+            bool wasOk = camOk;
             camOk = cam.Read(out v, out a);
+            if (camOk && !wasOk) Scan();                 // camera (re)connected: find out what it can do
+            if (camOk && keepImage) ReapplyKept();
             if (camOk)
             {
                 if (locked)
@@ -236,6 +243,84 @@ namespace KPSH
                 lastLens = v;
             }
             App.RaiseStatusChanged();
+        }
+
+        // ---------- image controls (exposure, white balance ...) ----------
+        readonly UvcCamera uvc = new UvcCamera();
+        List<CamProp> props;                       // result of the last scan; null = no camera found
+        DateTime scannedAt;
+        bool keepImage;
+        /// <summary>Raised (on the UI thread) after every scan, so the tabs can rebuild.</summary>
+        public event Action Scanned;
+
+        public void Scan()
+        {
+            props = uvc.Scan();
+            scannedAt = DateTime.Now;
+            if (props == null) Log.Info(Id, "scan: no camera found");
+            else
+            {
+                int yes = 0; foreach (var p in props) if (p.Supported) yes++;
+                Log.Info(Id, "scan: " + uvc.Name + ": " + yes + " controls supported, " + (props.Count - yes) + " not supported");
+                if (keepImage) ReapplyKept();
+            }
+            var h = Scanned; if (h != null) App.OnUi(h);
+        }
+
+        bool Usable(CamProp p) { return p.Supported && (p.Adjustable || p.CanAuto); }
+
+        public bool SetProp(CamProp p, int v, bool auto)
+        {
+            bool ok = uvc.Set(p, v, auto);
+            Log.Info(Id, p.Key + " -> " + (auto ? "auto" : p.Show(v)) + (ok ? "" : " REFUSED"));
+            if (ok && keepImage) SaveProp(p);
+            return ok;
+        }
+
+        void SaveProp(CamProp p) { Settings.Set("camera.img." + p.Key, p.Auto ? "auto" : p.Value.ToString()); }
+
+        public void SetKeep(bool on)
+        {
+            keepImage = on; Settings.Set("camera.keepImage", on);
+            if (on && props != null && uvc.ReadAll(props))
+                foreach (var p in props) if (Usable(p) && p.Key != "focus") SaveProp(p);
+            Log.Info(Id, on ? "keeping image settings" : "no longer keeping image settings");
+        }
+
+        // Puts saved values back if the camera reset itself (sleep, re-plug) or another app changed them.
+        void ReapplyKept()
+        {
+            if (props == null || !uvc.ReadAll(props)) return;
+            var fixedKeys = new List<string>();
+            foreach (var p in props)
+            {
+                if (!Usable(p) || p.Key == "focus") continue;
+                string saved = Settings.Get("camera.img." + p.Key, null);
+                if (string.IsNullOrEmpty(saved)) continue;
+                int sv;
+                if (saved == "auto") { if (!p.Auto && p.CanAuto && uvc.Set(p, p.Value, true)) fixedKeys.Add(p.Key); }
+                else if (int.TryParse(saved, out sv) && p.Adjustable && (p.Auto || p.Value != sv)) { if (uvc.Set(p, sv, false)) fixedKeys.Add(p.Key); }
+            }
+            if (fixedKeys.Count > 0) Log.Info(Id, "image settings re-applied: " + string.Join(", ", fixedKeys.ToArray()));
+        }
+
+        public void ResetAll()
+        {
+            if (props == null) return;
+            foreach (var p in props)
+                if (Usable(p) && p.Key != "focus") uvc.Set(p, p.Default, p.CanAuto);
+            Log.Info(Id, "image settings reset to camera defaults");
+            if (keepImage) foreach (var p in props) if (Usable(p) && p.Key != "focus") SaveProp(p);
+        }
+
+        public bool LockAt(int v)
+        {
+            if (!Enabled) return false;
+            if (refocusing) { settle.Stop(); stage = 0; refocusing = false; }
+            if (!cam.SetManual(v)) return false;
+            locked = true; lockedValue = cam.Clamp(v); Save();
+            Log.Info(Id, "focus set by hand and locked at " + lockedValue);
+            App.RaiseStatusChanged(); return true;
         }
 
         public override string Status
@@ -258,15 +343,147 @@ namespace KPSH
 
         public override Control CreatePage()
         {
+            var tabs = new SubTabs();
+            tabs.Add("Focus", FocusPage);
+            tabs.Add("Image & exposure", () => Rebuilding(ImagePage));
+            tabs.Add("Features", () => Rebuilding(FeaturesPage));
+            return tabs;
+        }
+
+        /// <summary>A host whose content is built again after every scan. The handler is removed when the page goes away.</summary>
+        Control Rebuilding(Func<Control> build)
+        {
+            var host = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Page };
+            Action fill = () =>
+            {
+                if (host.IsDisposed) return;
+                host.SuspendLayout();
+                while (host.Controls.Count > 0) { var old = host.Controls[0]; host.Controls.Remove(old); old.Dispose(); }
+                var c = build(); c.Dock = DockStyle.Fill; host.Controls.Add(c);
+                host.ResumeLayout();
+            };
+            fill();
+            Action onScan = () => fill();
+            Scanned += onScan;
+            host.Disposed += delegate { Scanned -= onScan; };
+            return host;
+        }
+
+        static string Time(DateTime t) { return t == DateTime.MinValue ? "never" : t.ToString("HH:mm:ss"); }
+
+        Control ImagePage()
+        {
             var p = new PageBuilder();
-            p.Header(Title, Summary);
-            p.Toggle("Camera focus helper", "Hotkeys and the auto re-lock below work only while this is on.", Enabled, v => Enabled = v);
+            p.Header("Image & exposure", "Every image control this camera allows, at its full range. Changes apply at once and show in any app using the camera.");
+            if (props == null)
+            {
+                p.Live(() => "Camera not found. Plug it in; it is scanned automatically when it connects.", () => Theme.Bad);
+                p.Buttons("Scan again", (Action)Scan);
+                return p.Panel;
+            }
+            p.Section("Picture too dark or too bright?");
+            p.Note("Untick Auto on Exposure and move its slider until the picture looks right (longer = brighter). If it is still too dark at 1/32 s, raise Gain. " +
+                   "Turn on 'Keep these settings' so they survive sleep and re-plugging. Open the Camera app to watch the result live.");
+            p.Toggle("Keep these settings", "Saves the values below and puts them back within 5 seconds if the camera resets (sleep, re-plug) or another app changes them.",
+                     keepImage, v => SetKeep(v));
+            p.Buttons("Open Camera app", (Action)(() => System.Diagnostics.Process.Start("microsoft.windows.camera:")),
+                      "Reset all to defaults", (Action)(() => { ResetAll(); var h = Scanned; if (h != null) h(); }),
+                      "Scan again", (Action)Scan);
+
+            var rows = new List<CamPropRow>();
+            foreach (var group in new[] { "Exposure", "Colour", "Detail", "Lens" })
+            {
+                bool first = true;
+                foreach (var cp in props)
+                {
+                    if (cp.Group != group || cp.Key == "focus" || !Usable(cp)) continue;
+                    if (first) { p.Section(group); first = false; }
+                    var prop = cp;
+                    var row = new CamPropRow(prop, (v, a) => SetProp(prop, v, a));
+                    p.Full(row); rows.Add(row);
+                }
+            }
+            int missing = 0; foreach (var cp in props) if (!Usable(cp)) missing++;
+            p.Note(missing + " more controls are not available on this camera: see the Features tab.");
+
+            // show what auto mode is doing (e.g. the exposure auto picks), every 3 seconds while visible
+            var t = new Timer { Interval = 3000 };
+            t.Tick += delegate
+            {
+                if (!p.Panel.Visible || props == null) return;
+                var form = p.Panel.FindForm();
+                if (form == null || !form.Visible || form.WindowState == FormWindowState.Minimized) return;
+                if (uvc.ReadAll(props)) foreach (var r in rows) r.Refresh2();
+            };
+            t.Start(); p.Panel.Disposed += delegate { t.Dispose(); };
+            return p.Panel;
+        }
+
+        Control FeaturesPage()
+        {
+            var p = new PageBuilder();
+            p.Header("Features", "What this camera supports. The camera is scanned every time it connects; the tabs follow the result.");
+            if (props == null)
+            {
+                p.Live(() => "Camera not found (last scan " + Time(scannedAt) + ").", () => Theme.Bad);
+                p.Buttons("Scan again", (Action)Scan);
+                return p.Panel;
+            }
+            var yes = new List<CamProp>(); var no = new List<CamProp>();
+            foreach (var cp in props) (Usable(cp) ? yes : no).Add(cp);
+            p.Live(() => uvc.Name + "  -  scanned " + Time(scannedAt) + ":  " + yes.Count + " supported, " + no.Count + " not supported", () => Theme.Good);
+            p.Buttons("Scan again", (Action)Scan);
+
+            p.Section("Supported (" + yes.Count + ")");
+            var lv = p.Table(new[] { "Feature", "Range", "Default", "Mode", "Now" }, new[] { 260, 200, 110, 150, 140 }, 30 + yes.Count * 24);
+            foreach (var cp in yes)
+            {
+                string mode = cp.CanAuto && cp.Adjustable ? "Auto or manual" : cp.CanAuto ? "Auto only" : "Manual";
+                var it = new ListViewItem(new[] { cp.Name, cp.Show(cp.Min) + "  to  " + cp.Show(cp.Max), cp.Show(cp.Default), mode,
+                                                  cp.Show(cp.Value) + (cp.Auto ? " (auto)" : "") });
+                it.ForeColor = Theme.Good;
+                lv.Items.Add(it);
+            }
+            p.Note("Gain is the webcam's ISO. Focus is adjusted on the Focus tab; everything else on Image & exposure.");
+
+            p.Section("Not supported (" + no.Count + ")");
+            var lv2 = p.Table(new[] { "Feature", "Why" }, new[] { 260, 600 }, 30 + no.Count * 24);
+            foreach (var cp in no) { var it = new ListViewItem(new[] { cp.Name, cp.Why ?? "" }); it.ForeColor = Theme.Muted; lv2.Items.Add(it); }
+            return p.Panel;
+        }
+
+        Control FocusPage()
+        {
+            var p = new PageBuilder();
+            p.Header("Focus", FocusSummary);
+            p.Toggle("Camera helper", "Hotkeys, the focus re-lock and 'Keep these settings' (Image & exposure tab) work only while this is on.", Enabled, v => Enabled = v);
             p.Section("Now");
             p.Live(() => (cam.Name.Length > 0 ? cam.Name + ":  " : "") + Status,
                    () => !Enabled ? Theme.Muted : !camOk ? Theme.Bad : locked ? Theme.Warn : Theme.Good);
             p.Buttons("Refocus now", (Action)Refocus, "Lock focus", (Action)(() => SetLocked(true)), "Unlock (autofocus)", (Action)(() => SetLocked(false)));
             p.Section("Options");
             p.Toggle("Lock automatically after a refocus", "Recommended in low light: the lens stops hunting once it is sharp.", autoLock, v => { autoLock = v; Save(); });
+            p.Section("Lens position by hand");
+            var fp = new CamProp { Key = "focus", Name = "Lens position", Supported = true, Adjustable = true, CanAuto = true, Step = 1,
+                                   Min = cam.Min, Max = cam.Max, Default = cam.Default,
+                                   Help = "Moving the slider sets the focus by hand and locks it there, like Lock focus. Tick Auto to give focus back to the camera." };
+            Action readFocus = () => { int fv; bool fa; if (cam.Read(out fv, out fa)) { fp.Value = fv; fp.Auto = fa; } };
+            readFocus();
+            var frow = new CamPropRow(fp, (v, a) =>
+            {
+                if (!Enabled) return false;
+                if (a) SetLocked(false); else if (!LockAt(v)) return false;
+                readFocus(); return true;
+            });
+            p.Full(frow);
+            var ft = new Timer { Interval = 3000 };
+            ft.Tick += delegate
+            {
+                var form = p.Panel.FindForm();
+                if (!p.Panel.Visible || form == null || !form.Visible || form.WindowState == FormWindowState.Minimized || refocusing) return;
+                readFocus(); frow.Refresh2();
+            };
+            ft.Start(); p.Panel.Disposed += delegate { ft.Dispose(); };
             p.Section("How to use");
             p.Note(RefocusKeys + "  -  refocus: the image blurs for a moment, then sharpens within about 4 seconds (and locks, if the option above is on).\n" +
                    LockKeys + "  -  lock / unlock focus where it is now. Change these on Keyboard > App hotkeys.\n" +
