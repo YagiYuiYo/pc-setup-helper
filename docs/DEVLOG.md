@@ -2,6 +2,20 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2026-12-07 — Camera controls, silent Sogou log, headset research
+**Done**
+- Sogou guard: attempts recorded silently; Report button groups them by source and day.
+- Camera page: Focus / Image & exposure / Features tabs; UVC scan on every connect.
+  UGREEN Camera 2K (0c45:636f) supports exposure -13..-1 (auto/manual), white balance 2800-6500 K (auto/manual), gain 0-100, brightness, contrast, saturation, hue, sharpness, gamma, backlight comp., anti-flicker (caps 0 but accepts writes), focus 0-1023. Not supported: iris, zoom, pan, tilt, roll, privacy, colour enable, exposure priority (range 0..0), metering mode (not in UVC).
+- Found: a TrackBar takes mouse-wheel input, so scrolling the page changed settings. Sliders now pass the wheel to the page.
+**Headset (HyperX Cloud Stinger Core Wireless, PS version, 0951:1713)**
+- NGENUITY: only "HyperX NGENUITY (Legacy)" in the Microsoft Store (9P1TBXR6QDCX, HP Inc.). Reviews say the PS version is not supported; not installed.
+- HeadsetControl has no entry for this model; its HyperX protocols use report IDs 0x06 / 0x21, which this device does not have.
+- Vendor HID (MI_03): col02 page 0xFFC0 (input report 0x64, 4-bit value; 0x65 buttons); col03 page 0xFF00 with reports 0x90 / 0xC4 laid out like a chip register bridge (8, 8, 16, 8 bits), feature 0xFF returns `FF 01 00...`. No unsolicited reports seen in 8 s. Writing to the register bridge without documentation could change chip settings, so it was not tried.
+- The 25 % low-battery beep comes from the headset firmware; no known command changes or silences it on any HyperX model (only the Cloud Alpha Wireless has a voice-prompt on/off).
+**Open**
+- Passive listen on col02/col03 while the headset is switched off/on or its light changes, to see whether report 0x64 carries a battery state.
+
 ## 2026-12-07 — Personal edition v0.1.0
 **Done**
 - Merged camera, mouse, keyboard, input-language and Sogou-guard helpers into one modular tray app (C# 5 / .NET Framework 4.8, WinForms, built by Windows' own `csc.exe`).
