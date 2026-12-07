@@ -1,0 +1,44 @@
+# CLAUDE.md — PC Setup Helper
+
+Instructions for Claude Code sessions working on this repository. Read before changing anything.
+
+## What this is
+PC Setup Helper is a Windows tray app (WinForms, C#) that sets up and controls the owner's peripherals and keeps unwanted software out.
+Developed by **Katherina X. Kexin**. Licence: GPL-3.0. The GitHub repo is **private until beta**.
+
+Modules (one file each in `src/Modules/`): Camera focus, Mouse, Keyboard & hotkeys (tabs: Keyboard map, Windows hotkeys, App hotkeys, Live check), Input language, Devices, Sogou guard, Template ("+ Your next module").
+
+## Layout
+```
+src/Program.cs          entry point, single instance, tray, module list (register new modules here)
+src/Core/               AppCore (Paths, Settings, Log, Hooks, HotkeyWindow, Startup), Module (ModuleBase, App), Native (P/Invoke)
+src/UI/                 Theme + PageBuilder (Ui.cs), MainForm, KeyboardView, SubTabs
+src/Modules/            one class per sidebar page
+src/Hotkeys/            hotkey text/probe, Windows + app hotkey catalogue, the hotkey tabs and dialogs
+scripts/                PowerShell helpers the app runs
+docs/                   DEVLOG, FEASIBILITY, ROADMAP, decisions/ (ADRs)
+data/, logs/            per-PC settings and logs - gitignored, never commit
+```
+
+## Build and run
+- Target: Windows 10 22H2, .NET Framework 4.8. Language level **C# 5**: no string interpolation, `?.`, `nameof`, expression-bodied members or tuples.
+- On the PC: exit the running app (Settings & logs > Exit), run `build.bat`, check `build-log.txt` is empty, start `PC Setup Helper.exe`.
+- In a Linux/cloud session you can only compile-check:
+  `mcs -target:winexe -langversion:5 -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.Management.dll -recurse:'src/*.cs' -out:/tmp/check.exe`
+  (needs `mono-mcs` and `libmono-system-management4.0-cil`). Say clearly that the app was not run or tested.
+- Keep `.bat` / `.ps1` files CRLF. Avoid non-ASCII text in `.ps1` files (Windows PowerShell 5.1 misreads UTF-8 without a BOM).
+
+## Rules from the owner
+1. **Plan ahead and brief first.** Before changing the owner's setup (hotkeys, remaps, startup, installed software, files on the PC), explain what will change, where, and any conflicts, then wait for a yes.
+2. **No hotkey clashes, ever.** Before adding or changing any hotkey, check Windows' own hotkeys and the apps' (`src/Hotkeys/HotkeyCatalog.cs`, plus a live `HotkeyProbe.IsTaken` check). F12 belongs to Chrome developer tools: never reuse it.
+3. **No personal data** in code, docs, commits or any outgoing message: no real names, email addresses, account names or paths that reveal them. Credit work to Katherina X. Kexin.
+4. Commit as `Katherina X. Kexin <YagiYuiYo@users.noreply.github.com>`, small focused commits, message explains why. Update `CHANGELOG.md` for user-visible changes.
+5. Drive layout on the owner's PC: C: system only, D: applications, F: everything else (repos live in `F:\GitHub`). Nothing new on C: unless it must be there.
+6. Never install, uninstall or move things on the PC without asking. The owner prefers to run scripts himself for file moves: give him a script that asks Y/N, copies, verifies, renames (never deletes) and logs.
+7. Ask before anything that sends messages, accepts terms or grants access; never do it on the owner's behalf unasked.
+8. UI text must be readable: whole words, no word split across lines, no clipped labels. Check every page you touch.
+
+## How things fit
+- A module is a `ModuleBase` subclass: `Id`, `Title`, `Summary`, `Glyph`, `OnEnable`/`OnDisable`, `Status`, `CreatePage()` built with `PageBuilder`. Settings go through `Settings.Get/Set("<module>.<key>")`; log with `Log.Info/Error`.
+- All keyboard/mouse hooks go through `Hooks` (one shared hook); injected keys are tagged with `Hooks.Mark`.
+- Global hotkeys go through `HotkeyWindow.Register`, which returns 0 if the combination is taken - always handle that.

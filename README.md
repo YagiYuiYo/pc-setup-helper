@@ -70,3 +70,6 @@ Each module gets its own page, on/off switch, settings and log entries automatic
 ## Licence
 
 Copyright (C) 2026 Katherina X. Kexin. Free software under the GNU General Public License v3.0 — see [LICENSE](LICENSE). Every copy and derivative must stay open source, so this code can never be shipped inside closed, bundled software.
+
+## Working on it with Claude Code
+See [CLAUDE.md](CLAUDE.md) for the build steps, layout and the project's rules.
