@@ -15,6 +15,7 @@ Newest first. One entry per working session: what was done, what was found, what
 - The 25 % low-battery beep comes from the headset firmware; no known command changes or silences it on any HyperX model (only the Cloud Alpha Wireless has a voice-prompt on/off).
 - Listen test (120 s, headset switched off then on): col02 sent `64 03` at switch-off and `64 01` at switch-on (col01 sent `01 00 00 00 00` with the first). So report 0x64 = headset state, 3 = off, 1 = on. GET_REPORT / GET_FEATURE for 0x64 fail, so the current state cannot be asked for.
 - Built: `src/Modules/Headset.cs` listens to that collection (read only) and logs to `logs\headset.log`; Devices > Headset tab shows on/off and has note buttons for light colour and charging.
+- Charging cable plugged in and removed with the headset on: no message from the dongle. Charging is not reported.
 **Open**
 - Match headset.log against the owner's notes over a few days: do other 0x64 values mark battery bands or charging? If yes, add a battery display and a 10 % warning sound.
 
