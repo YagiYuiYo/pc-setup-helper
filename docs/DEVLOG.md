@@ -13,8 +13,10 @@ Newest first. One entry per working session: what was done, what was found, what
 - HeadsetControl has no entry for this model; its HyperX protocols use report IDs 0x06 / 0x21, which this device does not have.
 - Vendor HID (MI_03): col02 page 0xFFC0 (input report 0x64, 4-bit value; 0x65 buttons); col03 page 0xFF00 with reports 0x90 / 0xC4 laid out like a chip register bridge (8, 8, 16, 8 bits), feature 0xFF returns `FF 01 00...`. No unsolicited reports seen in 8 s. Writing to the register bridge without documentation could change chip settings, so it was not tried.
 - The 25 % low-battery beep comes from the headset firmware; no known command changes or silences it on any HyperX model (only the Cloud Alpha Wireless has a voice-prompt on/off).
+- Listen test (120 s, headset switched off then on): col02 sent `64 03` at switch-off and `64 01` at switch-on (col01 sent `01 00 00 00 00` with the first). So report 0x64 = headset state, 3 = off, 1 = on. GET_REPORT / GET_FEATURE for 0x64 fail, so the current state cannot be asked for.
+- Built: `src/Modules/Headset.cs` listens to that collection (read only) and logs to `logs\headset.log`; Devices > Headset tab shows on/off and has note buttons for light colour and charging.
 **Open**
-- Passive listen on col02/col03 while the headset is switched off/on or its light changes, to see whether report 0x64 carries a battery state.
+- Match headset.log against the owner's notes over a few days: do other 0x64 values mark battery bands or charging? If yes, add a battery display and a 10 % warning sound.
 
 ## 2026-12-07 — Personal edition v0.1.0
 **Done**

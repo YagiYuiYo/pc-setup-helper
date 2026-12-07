@@ -84,8 +84,11 @@ namespace KPSH
             debounce.Tick += delegate { debounce.Stop(); Scan(); };
         }
 
+        public readonly HeadsetListener Headset = new HeadsetListener();
+
         protected override void OnEnable()
         {
+            Headset.Start();
             Scan();
             try
             {
@@ -98,6 +101,7 @@ namespace KPSH
 
         protected override void OnDisable()
         {
+            Headset.Stop();
             if (watcher != null) { try { watcher.Stop(); watcher.Dispose(); } catch { } watcher = null; }
         }
 
@@ -379,6 +383,61 @@ namespace KPSH
         }
 
         public override Control CreatePage()
+        {
+            var tabs = new SubTabs();
+            tabs.Add("Devices", DevicesPage);
+            tabs.Add("Headset", HeadsetPage);
+            return tabs;
+        }
+
+        Control HeadsetPage()
+        {
+            var p = new PageBuilder();
+            p.Header("Headset", HeadsetListener.Name + " (PS version). The app only listens to the headset's USB dongle and never sends it anything.");
+            p.Section("Now");
+            p.Live(() =>
+            {
+                if (!Enabled) return "Off (switch on the Devices helper on the Devices tab).";
+                if (!Headset.DongleFound) return "Dongle not connected.";
+                if (Headset.Status < 0) return "Headset: not reported yet. Switch it off and on once.";
+                return "Headset: " + HeadsetListener.Describe(Headset.Status) + "   (reported " + Headset.StatusAt.ToString("d MMM HH:mm") + ")";
+            }, () => !Enabled || !Headset.DongleFound ? Theme.Muted : Headset.Status == 1 ? Theme.Good : Headset.Status == 3 ? Theme.Muted : Theme.Warn);
+            p.Note("The dongle tells the PC only when the headset's state changes, so the state shown is the last one it reported.");
+
+            p.Section("Battery");
+            p.Note("This headset does not report its battery level to the PC, and HyperX's NGENUITY app does not support the PS version. Read the light on the headset instead:\n" +
+                   "Solid green: 75-100 %     Blinking green: 25-75 %     Blinking red: 0-25 %\n" +
+                   "The beep at 25 % comes from the headset's own firmware. It cannot be moved or silenced from the PC: no HyperX tool offers that for this model.");
+
+            p.Section("Help find a battery signal");
+            p.Note("Every message the headset sends is logged. When its light changes, press the matching button below; it adds a note to the same log. " +
+                   "After a few days the log shows whether the headset reports battery bands or charging. If it does, a battery display and a 10 % warning sound can be added.");
+            p.Buttons("Light: solid green", (Action)(() => HeadsetListener.Mark("light: solid green")),
+                      "Light: blinking green", (Action)(() => HeadsetListener.Mark("light: blinking green")),
+                      "Light: blinking red", (Action)(() => HeadsetListener.Mark("light: blinking red")));
+            p.Buttons("Charging cable plugged in", (Action)(() => HeadsetListener.Mark("charging cable plugged in")),
+                      "Charging cable removed", (Action)(() => HeadsetListener.Mark("charging cable removed")),
+                      "Show log", (Action)(() => { if (!File.Exists(HeadsetListener.LogFile)) File.WriteAllText(HeadsetListener.LogFile, ""); Process.Start("notepad.exe", "\"" + HeadsetListener.LogFile + "\""); }));
+
+            p.Section("Recent messages");
+            var box = new ListBox { Height = 180, Font = Theme.Body, BorderStyle = BorderStyle.FixedSingle };
+            Action fill = () =>
+            {
+                if (box.IsDisposed) return;
+                box.BeginUpdate(); box.Items.Clear();
+                foreach (var l in HeadsetListener.LastLines(30)) box.Items.Add(l);
+                box.EndUpdate();
+            };
+            fill();
+            Action onChange = () => App.OnUi(fill);
+            Action onMark = () => App.OnUi(fill);
+            Headset.Changed += onChange; HeadsetListener.Marked += onMark;
+            box.Disposed += delegate { Headset.Changed -= onChange; HeadsetListener.Marked -= onMark; };
+            p.Full(box);
+            return p.Panel;
+        }
+
+        Control DevicesPage()
         {
             var p = new PageBuilder();
             p.Header(Title, Summary);
