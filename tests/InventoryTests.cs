@@ -85,6 +85,10 @@ namespace KPSH.Tests
             Assert.Equal(41234L, disks[1].PowerOnHours, "reliability counters on disk 1 (single object, not array)");
             Assert.Equal(-1, disks[0].Wear, "disk 0 has no counters");
             Assert.True(a.ComponentStore.Contains("Cleanup Recommended"), "component store text kept");
+            Assert.Equal(3221225472L, a.FolderSizes[@"c:\programdata\microsoft\search\data"], "folder size (single object, case-insensitive path)");
+            Assert.Equal(2, a.WindowsApps.Count, "WindowsApps folders");
+            Assert.Equal(1, a.Registered.Count, "one registered package (a single string, not an array)");
+            Assert.Equal(1, Classifier.Orphans(a.WindowsApps, a.Registered).Count, "the old version is an orphan");
 
             var progs = new List<ProgramInfo> { new ProgramInfo { Name = "Example", Exes = new List<string> { "exampleapp.exe" } }, new ProgramInfo { Name = "Unused", Exes = new List<string> { "never.exe" } } };
             Inventory.ApplyPrefetch(progs, a);

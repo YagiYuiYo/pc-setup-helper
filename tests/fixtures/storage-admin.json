@@ -9,5 +9,11 @@
     "Reliability":  { "DeviceId": "1", "Wear": 3, "Temperature": 38, "PowerOnHours": 41234, "ReadErrorsTotal": 0 },
     "ShadowStorage":  "Shadow Copy Storage association\r\n   Used Shadow Copy Storage space: 4.2 GB\r\n",
     "ComponentStore":  "Actual Size of Component Store : 9.1 GB\r\nComponent Store Cleanup Recommended : Yes\r\n",
-    "ReservedStorage":  "Reserved storage is enabled.\r\n"
+    "ReservedStorage":  "Reserved storage is enabled.\r\n",
+    "FolderSizes":  { "Path": "C:\\ProgramData\\Microsoft\\Search\\Data", "Bytes": 3221225472 },
+    "WindowsApps":  [
+                        { "Name": "Contoso.Notes_2.0.0.0_x64__abc123", "Bytes": 104857600 },
+                        { "Name": "Contoso.Notes_1.9.0.0_x64__abc123", "Bytes": 94371840 }
+                    ],
+    "Registered":  "Contoso.Notes_2.0.0.0_x64__abc123"
 }

@@ -87,6 +87,8 @@ namespace KPSH.Storage
         public int MaxDepth = 3;                       // folders deeper than this are added to their parent's total but not listed
         public long BigFileMin = 500L * 1024 * 1024;   // files at least this big are listed
         public int BigFileMax = 300;
+        /// <summary>Optional: only files for which this returns true (name, last write) are counted. Used by cleanup rules.</summary>
+        public Func<string, DateTime, bool> FileFilter;
 
         readonly ScanProgress progress;
         DriveScan result;
@@ -115,9 +117,15 @@ namespace KPSH.Storage
         /// <summary>Total on-disk and cloud bytes of one folder, without listing its subfolders.</summary>
         public static long[] Measure(string folder, ScanProgress p)
         {
-            var w = new Walker(p) { MaxDepth = 0, BigFileMin = long.MaxValue };
+            return Measure(folder, p, null);
+        }
+
+        /// <summary>As Measure, counting only the files that pass the filter. Returns {bytes, cloud bytes, files, links found, denied folders}.</summary>
+        public static long[] Measure(string folder, ScanProgress p, Func<string, DateTime, bool> filter)
+        {
+            var w = new Walker(p) { MaxDepth = 0, BigFileMin = long.MaxValue, FileFilter = filter };
             var r = w.Scan(folder);
-            return new[] { r.Bytes, r.CloudBytes, r.Files };
+            return new[] { r.Bytes, r.CloudBytes, r.Files, r.Links.Count, r.Denied.Count };
         }
 
         static string Norm(string p)
@@ -159,8 +167,10 @@ namespace KPSH.Storage
                     if (name == "." || name == "..") continue;
                     string full = Join(dir, name);
                     DateTime lw = FileTime(d.ftLastWriteTime);
+                    EntryKind kind = Classify(d.dwFileAttributes, d.dwReserved0);
+                    if (FileFilter != null && (kind == EntryKind.File || kind == EntryKind.CloudFile) && !FileFilter(name, lw)) continue;
                     if (lw > stat.LastWrite) stat.LastWrite = lw;
-                    switch (Classify(d.dwFileAttributes, d.dwReserved0))
+                    switch (kind)
                     {
                         case EntryKind.Folder: subs.Add(full); break;
                         case EntryKind.Link: result.Links.Add(new LinkStat { Path = full, Kind = TagName(d.dwReserved0) }); break;
@@ -217,6 +227,16 @@ namespace KPSH.Storage
             if (h == INVALID) return -1;
             FindClose(h);
             return Size(d);
+        }
+
+        /// <summary>How the walker would treat this path (folder, link, file, cloud file); null if it does not exist.</summary>
+        public static EntryKind? KindOf(string path)
+        {
+            WIN32_FIND_DATAW d;
+            IntPtr h = FindFirstFileExW(Long(path.TrimEnd('\\')), 1, out d, 0, IntPtr.Zero, 0);
+            if (h == INVALID) return null;
+            FindClose(h);
+            return Classify(d.dwFileAttributes, d.dwReserved0);
         }
 
         // ---- P/Invoke ----

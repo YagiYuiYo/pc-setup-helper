@@ -6,7 +6,7 @@ Instructions for Claude Code sessions working on this repository. Read before ch
 PC Setup Helper is a Windows tray app (WinForms, C#) that sets up and controls the owner's peripherals and keeps unwanted software out.
 Developed by **Katherina X. Kexin**. Licence: GPL-3.0. The GitHub repo is **private until beta**.
 
-Modules (one file each in `src/Modules/`): Camera (tabs: Focus, Image & exposure, Features; controls in `CameraImage.cs`), Mouse, Keyboard & hotkeys (tabs: Keyboard map, Windows hotkeys, App hotkeys, Live check), Input language, Devices (tabs: Devices, Headset), Storage (tabs: Overview, Folders & files, Programs & games, Windows space; engine in `src/Storage/`), Sogou guard, Template ("+ Your next module").
+Modules (one file each in `src/Modules/`): Camera (tabs: Focus, Image & exposure, Features; controls in `CameraImage.cs`), Mouse, Keyboard & hotkeys (tabs: Keyboard map, Windows hotkeys, App hotkeys, Live check), Input language, Devices (tabs: Devices, Headset), Storage (tabs: Overview, Suggestions, Folders & files, Programs & games, Windows space; engine in `src/Storage/`, cleanup rules in `rules/storage-rules.json`), Sogou guard, Template ("+ Your next module").
 
 ## Layout
 ```
@@ -15,7 +15,9 @@ src/Core/               AppCore (Paths, Settings, Log, Hooks, HotkeyWindow, Star
 src/UI/                 Theme + PageBuilder (Ui.cs), MainForm, KeyboardView, SubTabs
 src/Modules/            one class per sidebar page
 src/Hotkeys/            hotkey text/probe, Windows + app hotkey catalogue, the hotkey tabs and dialogs
-src/Storage/            storage scan engine: Walker (file walk), Inventory (disks, programs, games, Windows space), Scan (report)
+src/Storage/            storage engine: Walker (file walk), Inventory (disks, programs, games, Windows space), Scan (report),
+                        Rules (catalogue + path tokens), Classifier (findings, categories), Recommender (roles, suggestions, presets)
+rules/                  data files the app reads at run time (storage-rules.json); keep them valid - a test checks the shipped catalogue
 tests/                  console test runner and made-up fixtures; run tests\run-tests.bat (never put real scan data in fixtures)
 scripts/                PowerShell helpers the app runs
 docs/                   DEVLOG, FEASIBILITY, ROADMAP, decisions/ (ADRs)

@@ -1,0 +1,328 @@
+{
+  "version": 1,
+  "about": "Storage Manager rule catalogue. Path tokens: {SystemDrive} {SystemRoot} {ProgramData} {ProgramFiles} {ProgramFilesX86} {UserProfile} {AppData} {LocalAppData} {Temp} {Documents} {Downloads} {UserSid} {AnyDrive}. A * matches within one folder name. detect: folder (whole folder), files (files inside that pass olderThanDays / files), file (one file), builtin:<name> (worked out in code). group: what a rule finds on one drive is shown as one row. risk: safe, low, medium, high. Every action says whether it can be undone (reversible). presets pick an action id for Minimal, Balanced and Aggressive.",
+
+  "categories": [
+    { "id": "windows",    "name": "Windows" },
+    { "id": "pagehib",    "name": "Page & hibernation files" },
+    { "id": "programs",   "name": "Programs" },
+    { "id": "games",      "name": "Games" },
+    { "id": "appdata",    "name": "App data & caches" },
+    { "id": "junk",       "name": "Junk & stale" },
+    { "id": "personal",   "name": "Personal data & backups" },
+    { "id": "installers", "name": "Installers" },
+    { "id": "other",      "name": "Other" }
+  ],
+
+  "sections": [
+    { "id": "junk",       "name": "Junk cleanup" },
+    { "id": "windows",    "name": "Windows system" },
+    { "id": "relocation", "name": "App data that can move off the system drive" },
+    { "id": "programs",   "name": "Programs" },
+    { "id": "drives",     "name": "Other drives and games" }
+  ],
+
+  "protected": [
+    "{AppData}\\Claude",
+    "{AppData}\\Claude\\vm_bundles",
+    "{LocalAppData}\\AnthropicClaude",
+    "{LocalAppData}\\Packages\\Claude_*",
+    "{UserProfile}\\.claude",
+    "{UserProfile}\\.claude-*",
+    "{SystemRoot}\\System32",
+    "{SystemRoot}\\WinSxS",
+    "{SystemDrive}\\System Volume Information"
+  ],
+
+  "roles": [
+    { "id": "system",     "name": "Windows and core apps" },
+    { "id": "apps",       "name": "Apps and active work" },
+    { "id": "games",      "name": "Games and backup copies" },
+    { "id": "everything", "name": "Everything else (personal files, archives)" },
+    { "id": "research",   "name": "Research and projects" },
+    { "id": "backup",     "name": "Backup copies" }
+  ],
+
+  "rolePresets": [
+    { "id": "auto",    "name": "Suggested from each disk's type, size and age" },
+    { "id": "letters", "name": "C: Windows, D: apps, E: games, F: everything else, G: research",
+      "roles": { "C:": "system", "D:": "apps", "E:": "games", "F:": "everything", "G:": "research" } }
+  ],
+
+  "rules": [
+    {
+      "id": "temp-user", "title": "Your temporary files", "category": "junk", "section": "junk", "risk": "safe",
+      "detect": "files", "paths": [ "{Temp}" ], "olderThanDays": 1,
+      "why": "Files programs left in your Temp folder. Only files older than one day are counted, so nothing in use is touched; files that are still open are skipped.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "clean", "label": "Delete files older than 1 day", "kind": "delete-files", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "clean", "balanced": "clean", "aggressive": "clean" }
+    },
+    {
+      "id": "temp-windows", "title": "Windows temporary files", "category": "junk", "section": "junk", "risk": "safe",
+      "detect": "files", "paths": [ "{SystemRoot}\\Temp" ], "olderThanDays": 1,
+      "why": "Temporary files of Windows and installers. Only files older than one day are counted; files that are still open are skipped.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "clean", "label": "Delete files older than 1 day", "kind": "delete-files", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "clean", "balanced": "clean", "aggressive": "clean" }
+    },
+    {
+      "id": "memory-dump", "title": "Crash dump (MEMORY.DMP)", "category": "junk", "section": "junk", "risk": "safe",
+      "detect": "file", "paths": [ "{SystemRoot}\\MEMORY.DMP" ],
+      "why": "A copy of memory Windows saved after a crash. It is only useful to analyse that crash; Windows writes a new one after the next crash.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "delete", "label": "Delete", "kind": "delete-file", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "delete", "balanced": "delete", "aggressive": "delete" }
+    },
+    {
+      "id": "small-dumps", "title": "Small crash dumps", "category": "junk", "section": "junk", "risk": "safe", "group": true,
+      "detect": "folder", "paths": [ "{SystemRoot}\\Minidump", "{SystemRoot}\\LiveKernelReports", "{LocalAppData}\\CrashDumps" ],
+      "why": "Crash reports of Windows and programs. Only useful to analyse old crashes.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "empty", "label": "Empty the folder", "kind": "empty-folder", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "empty", "balanced": "empty", "aggressive": "empty" }
+    },
+    {
+      "id": "windows-update-cache", "title": "Downloaded Windows updates", "category": "junk", "section": "junk", "risk": "safe",
+      "detect": "folder", "paths": [ "{SystemRoot}\\SoftwareDistribution\\Download" ],
+      "why": "Update files Windows has already installed. Windows Update downloads again whatever it still needs.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "empty", "label": "Empty the folder", "kind": "empty-folder", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "empty", "balanced": "empty", "aggressive": "empty" }
+    },
+    {
+      "id": "recycle-bin", "title": "Recycle Bin", "category": "junk", "section": "junk", "risk": "low",
+      "detect": "folder", "paths": [ "{AnyDrive}\\$Recycle.Bin\\{UserSid}" ], "minBytes": 1048576,
+      "why": "Files you deleted. Once the bin is emptied they cannot be restored.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "empty", "label": "Empty the Recycle Bin", "kind": "recycle-empty", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "empty", "aggressive": "empty" }
+    },
+    {
+      "id": "windows-old", "title": "Previous Windows installation (Windows.old)", "category": "junk", "section": "junk", "risk": "medium",
+      "detect": "folder", "paths": [ "{SystemDrive}\\Windows.old" ],
+      "why": "Kept after a Windows upgrade so you can go back. Removing it takes away the option to return to the previous version.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "remove", "label": "Remove", "kind": "remove-folder", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "remove", "aggressive": "remove" }
+    },
+    {
+      "id": "itunes-iphone-temp", "title": "iTunes iPhone temporary files", "category": "junk", "section": "junk", "risk": "safe",
+      "detect": "folder",
+      "paths": [ "{AppData}\\Apple Computer\\iTunes\\iPhone Temporary Files", "{LocalAppData}\\Apple Computer\\iTunes\\iPhone Temporary Files", "{UserProfile}\\Apple\\iTunes\\iPhone Temporary Files" ],
+      "processes": [ "iTunes.exe" ],
+      "why": "Files iTunes downloaded while updating or restoring an iPhone. They are not backups; iTunes downloads them again if it needs them.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "empty", "label": "Empty the folder", "kind": "empty-folder", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "empty", "balanced": "empty", "aggressive": "empty" }
+    },
+    {
+      "id": "armoury-crate-logs", "title": "ASUS Armoury Crate diagnosis logs", "category": "junk", "section": "junk", "risk": "low",
+      "detect": "files", "paths": [ "{ProgramData}\\ASUS\\ARMOURY CRATE Diagnosis" ], "files": "*.log",
+      "blockFile": "{ProgramData}\\ASUS\\ARMOURY CRATE Diagnosis\\AsusLog\\RF_RSSITool.log",
+      "processes": [ "ArmouryCrate*.exe", "ArmourySocketServer.exe" ],
+      "why": "Diagnosis logs Armoury Crate writes all the time. RF_RSSITool.log is known to grow to several GB. Blocking puts an empty read-only file in its place so it cannot grow again; delete that file to undo.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "delete", "label": "Delete the logs", "kind": "delete-files", "reversible": false, "reclaim": 1 },
+        { "id": "block", "label": "Delete logs and block RF_RSSITool", "kind": "delete-files-block", "reversible": false, "reclaim": 1, "note": "The block itself can be undone by deleting the empty file." }
+      ],
+      "presets": { "minimal": "delete", "balanced": "block", "aggressive": "block" }
+    },
+    {
+      "id": "chrome-ai-model", "title": "Chrome's on-device AI model", "category": "appdata", "section": "junk", "risk": "low",
+      "detect": "folder", "paths": [ "{LocalAppData}\\Google\\Chrome\\User Data\\OptGuideOnDeviceModel" ],
+      "processes": [ "chrome.exe" ],
+      "why": "A language model Chrome downloads for its built-in AI features. Chrome downloads it again unless the feature is turned off (see the manual step).",
+      "manual": "In Chrome open chrome://flags, search for \"optimization guide on device\", set it to Disabled and restart Chrome. Otherwise Chrome downloads the model again.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "empty", "label": "Delete the model", "kind": "empty-folder", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "empty", "aggressive": "empty" }
+    },
+    {
+      "id": "chrome-cache", "title": "Chrome cache", "category": "appdata", "section": "junk", "risk": "safe", "group": true,
+      "detect": "folder",
+      "paths": [ "{LocalAppData}\\Google\\Chrome\\User Data\\*\\Cache", "{LocalAppData}\\Google\\Chrome\\User Data\\*\\Code Cache", "{LocalAppData}\\Google\\Chrome\\User Data\\*\\GPUCache" ],
+      "processes": [ "chrome.exe" ], "minBytes": 52428800,
+      "why": "Copies of web pages and scripts Chrome keeps to load sites faster. Sign-ins, bookmarks and passwords are not touched; sites load a little slower once.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "empty", "label": "Clear", "kind": "empty-folder", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "empty", "aggressive": "empty" }
+    },
+    {
+      "id": "edge-cache", "title": "Edge cache", "category": "appdata", "section": "junk", "risk": "safe", "group": true,
+      "detect": "folder",
+      "paths": [ "{LocalAppData}\\Microsoft\\Edge\\User Data\\*\\Cache", "{LocalAppData}\\Microsoft\\Edge\\User Data\\*\\Code Cache", "{LocalAppData}\\Microsoft\\Edge\\User Data\\*\\GPUCache" ],
+      "processes": [ "msedge.exe" ], "minBytes": 52428800,
+      "why": "Copies of web pages and scripts Edge keeps to load sites faster. Sign-ins, favourites and passwords are not touched.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "empty", "label": "Clear", "kind": "empty-folder", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "empty", "aggressive": "empty" }
+    },
+    {
+      "id": "teams-cache", "title": "Microsoft Teams (new) cache", "category": "appdata", "section": "junk", "risk": "low",
+      "detect": "folder", "paths": [ "{LocalAppData}\\Packages\\MSTeams_8wekyb3d8bbwe\\LocalCache" ],
+      "processes": [ "ms-teams.exe" ], "minBytes": 104857600,
+      "why": "Cached chats, images and settings of the new Teams app. Teams rebuilds it; you may need to sign in again and Teams starts slower once.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "empty", "label": "Clear", "kind": "empty-folder", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "empty", "aggressive": "empty" }
+    },
+    {
+      "id": "old-installers", "title": "Old installers in Downloads", "category": "installers", "section": "junk", "risk": "medium",
+      "detect": "files", "paths": [ "{Downloads}" ], "files": "*.exe;*.msi;*.msix;*.msixbundle;*.iso", "olderThanDays": 90, "minBytes": 104857600,
+      "why": "Setup files you downloaded more than 90 days ago. Programs keep working without them; you would download them again to reinstall.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "recycle", "label": "Move to the Recycle Bin", "kind": "recycle-files", "reversible": true, "reclaim": 0, "note": "Frees space only once the Recycle Bin is emptied." },
+        { "id": "delete", "label": "Delete", "kind": "delete-files", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "keep", "aggressive": "delete" }
+    },
+
+    {
+      "id": "search-index", "title": "Windows Search index", "category": "windows", "section": "windows", "risk": "low",
+      "detect": "builtin:search-index", "paths": [ "{ProgramData}\\Microsoft\\Search\\Data" ], "minBytes": 2147483648,
+      "why": "The index behind Start-menu and File Explorer search. Above 2 GB it is usually bloated; a reset rebuilds it smaller in the background over a few hours.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "reset", "label": "Reset (rebuilds smaller)", "kind": "search-reset", "reversible": true, "reclaim": 0.7, "note": "Search results are incomplete until the rebuild finishes." },
+        { "id": "disable", "label": "Turn indexing off", "kind": "search-disable", "reversible": true, "reclaim": 1, "note": "Search still works but is slower, and Outlook search may stop working." }
+      ],
+      "presets": { "minimal": "keep", "balanced": "reset", "aggressive": "reset" }
+    },
+    {
+      "id": "windowsapps-orphans", "title": "Old Store app versions in WindowsApps", "category": "junk", "section": "windows", "risk": "low",
+      "detect": "builtin:windowsapps-orphans", "paths": [ "{ProgramFiles}\\WindowsApps" ],
+      "why": "Folders of older versions of Store apps that Windows no longer has registered. The current version of each app is never touched, and nothing is suggested if Windows' list of registered apps could not be read.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "remove", "label": "Remove the old versions", "kind": "remove-folders", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "remove", "aggressive": "remove" }
+    },
+    {
+      "id": "component-store", "title": "Windows component store (WinSxS)", "category": "windows", "section": "windows", "risk": "medium",
+      "detect": "builtin:component-store",
+      "why": "Older versions of Windows components kept after updates. Cleanup removes the ones no longer needed. Reset base also makes the installed updates permanent: they can no longer be uninstalled.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "cleanup", "label": "Clean up", "kind": "component-cleanup", "reversible": false, "reclaim": 1 },
+        { "id": "resetbase", "label": "Clean up and reset base", "kind": "component-resetbase", "reversible": false, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "cleanup", "aggressive": "resetbase" }
+    },
+    {
+      "id": "hibernation", "title": "Hibernation file", "category": "pagehib", "section": "windows", "risk": "low",
+      "detect": "builtin:hibernation",
+      "why": "Windows keeps hiberfil.sys for hibernate and Fast Startup. Reduced keeps Fast Startup but drops hibernate; off removes both. Either can be turned back on.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "reduced", "label": "Reduced (keeps Fast Startup)", "kind": "hibernate-reduced", "reversible": true, "reclaim": 0.5 },
+        { "id": "off", "label": "Off", "kind": "hibernate-off", "reversible": true, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "reduced", "aggressive": "off" }
+    },
+    {
+      "id": "pagefile", "title": "Page file", "category": "pagehib", "section": "windows", "risk": "low",
+      "detect": "builtin:pagefile",
+      "why": "Windows' page file can live on another partition of the same fast disk. A small fixed one on the system drive keeps crash dumps working. Takes effect after a restart and can be changed back.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "split", "label": "Keep 4 GB here, move the rest", "kind": "pagefile-split", "reversible": true, "reclaim": 1 },
+        { "id": "move", "label": "Move it all", "kind": "pagefile-move", "reversible": true, "reclaim": 1, "note": "Windows can then no longer save a full crash dump." }
+      ],
+      "presets": { "minimal": "keep", "balanced": "split", "aggressive": "split" }
+    },
+    {
+      "id": "reserved-storage", "title": "Reserved storage", "category": "windows", "section": "windows", "risk": "low",
+      "detect": "builtin:reserved-storage",
+      "why": "Space Windows holds back (about 7 GB) so updates always have room. Turning it off frees that space; updates then need enough free space of their own. It can be turned back on.",
+      "actions": [
+        { "id": "keep", "label": "Keep", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "off", "label": "Turn off", "kind": "reserved-off", "reversible": true, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "off", "aggressive": "off" }
+    },
+
+    {
+      "id": "move-conda", "title": "Conda / Anaconda environments", "category": "appdata", "section": "relocation", "risk": "low",
+      "detect": "folder", "paths": [ "{UserProfile}\\.conda", "{UserProfile}\\anaconda3", "{UserProfile}\\miniconda3" ],
+      "onlySystemDrive": true, "minBytes": 314572800, "processes": [ "python.exe", "conda.exe", "jupyter*.exe" ],
+      "why": "Python environments and packages. They work the same from another drive through a junction (a link that points to the new place).",
+      "actions": [
+        { "id": "keep", "label": "Keep here", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "move", "label": "Move and link back", "kind": "move-junction", "reversible": true, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "move", "aggressive": "move" }
+    },
+    {
+      "id": "move-dev-caches", "title": "Gradle and Android caches", "category": "appdata", "section": "relocation", "risk": "low",
+      "detect": "folder", "paths": [ "{UserProfile}\\.gradle", "{LocalAppData}\\Android\\Sdk", "{UserProfile}\\.android\\avd" ],
+      "onlySystemDrive": true, "minBytes": 314572800, "processes": [ "studio64.exe", "java.exe", "adb.exe", "qemu-system-*.exe" ],
+      "why": "Build caches, SDKs and emulator images. They work the same from another drive through a junction.",
+      "actions": [
+        { "id": "keep", "label": "Keep here", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "move", "label": "Move and link back", "kind": "move-junction", "reversible": true, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "move", "aggressive": "move" }
+    },
+    {
+      "id": "move-chat-data", "title": "Chat app files (WeChat, QQ, WeCom)", "category": "appdata", "section": "relocation", "risk": "low",
+      "detect": "folder", "paths": [ "{Documents}\\WeChat Files", "{Documents}\\xwechat_files", "{Documents}\\Tencent Files", "{Documents}\\WXWork" ],
+      "onlySystemDrive": true, "minBytes": 314572800, "processes": [ "WeChat.exe", "Weixin.exe", "QQ.exe", "WXWork.exe" ],
+      "why": "Received files, images and chat history. They can move to another drive through a junction; the apps' own storage-location setting is an alternative.",
+      "actions": [
+        { "id": "keep", "label": "Keep here", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "move", "label": "Move and link back", "kind": "move-junction", "reversible": true, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "move", "aggressive": "move" }
+    },
+    {
+      "id": "move-game-data", "title": "Game saves and mods", "category": "appdata", "section": "relocation", "risk": "low",
+      "detect": "folder", "paths": [ "{Documents}\\My Games", "{Documents}\\Paradox Interactive" ],
+      "onlySystemDrive": true, "minBytes": 314572800,
+      "why": "Saves, mods and settings of games. They work the same from another drive through a junction. Close the games and their launchers first.",
+      "actions": [
+        { "id": "keep", "label": "Keep here", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "move", "label": "Move and link back", "kind": "move-junction", "reversible": true, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "move", "aggressive": "move" }
+    },
+    {
+      "id": "move-phone-backups", "title": "iPhone backups", "category": "personal", "section": "relocation", "risk": "low",
+      "detect": "folder", "paths": [ "{AppData}\\Apple Computer\\MobileSync\\Backup", "{UserProfile}\\Apple\\MobileSync\\Backup" ],
+      "onlySystemDrive": true, "minBytes": 314572800, "processes": [ "iTunes.exe", "AppleMobileDeviceProcess.exe" ],
+      "why": "Backups iTunes or Apple Devices made of your iPhone. They can move to another drive through a junction; new backups then go there too.",
+      "actions": [
+        { "id": "keep", "label": "Keep here", "kind": "keep", "reversible": true, "reclaim": 0 },
+        { "id": "move", "label": "Move and link back", "kind": "move-junction", "reversible": true, "reclaim": 1 }
+      ],
+      "presets": { "minimal": "keep", "balanced": "move", "aggressive": "move" }
+    }
+  ]
+}

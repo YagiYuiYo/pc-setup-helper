@@ -67,6 +67,11 @@ namespace KPSH.Storage
         public DateTime CollectedAt;
         public Dictionary<string, DateTime> Prefetch = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);  // EXE name -> last run
         public string ShadowStorage = "", ComponentStore = "", ReservedStorage = "";
+        /// <summary>Sizes of rule folders a normal user cannot read (the app lists them in data\storage-admin-paths.txt).</summary>
+        public Dictionary<string, long> FolderSizes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Folders in Program Files\WindowsApps with their sizes, and every package Windows has registered or provisioned.</summary>
+        public List<Classifier.AppFolder> WindowsApps = new List<Classifier.AppFolder>();
+        public List<string> Registered = new List<string>();
     }
 
     public static class Inventory
@@ -483,6 +488,23 @@ namespace KPSH.Storage
                     d.Wear = Int(r, "Wear"); d.Temperature = Int(r, "Temperature");
                     d.PowerOnHours = Int(r, "PowerOnHours"); d.ReadErrors = Int(r, "ReadErrorsTotal");
                 }
+            foreach (var f in JsonList(o.ContainsKey("FolderSizes") ? o["FolderSizes"] : null))
+            {
+                long n; string path = Str(f, "Path");
+                if (path.Length > 0 && long.TryParse(Str(f, "Bytes"), out n)) a.FolderSizes[path] = n;
+            }
+            foreach (var f in JsonList(o.ContainsKey("WindowsApps") ? o["WindowsApps"] : null))
+            {
+                long n; long.TryParse(Str(f, "Bytes"), out n);
+                if (Str(f, "Name").Length > 0) a.WindowsApps.Add(new Classifier.AppFolder { Name = Str(f, "Name"), Bytes = n });
+            }
+            object reg;
+            if (o.TryGetValue("Registered", out reg) && reg != null)
+            {
+                var arr = reg as object[];
+                if (arr != null) foreach (var x in arr) { string n = Convert.ToString(x); if (n.Length > 0) a.Registered.Add(n); }
+                else if (Convert.ToString(reg).Length > 0) a.Registered.Add(Convert.ToString(reg));
+            }
             return a;
         }
 

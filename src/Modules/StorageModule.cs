@@ -1,8 +1,10 @@
-// Storage: where the space on every drive goes. Phase 1 = read-only scan and inventory (see docs/decisions/ADR-0003).
+// Storage: where the space on every drive goes (see docs/decisions/ADR-0003). Phase 1 = read-only scan and inventory;
+// phase 2 = cleanup rules (rules\storage-rules.json), space by category, drive roles and suggestions with presets.
 // Nothing on this page changes the PC; "Administrator details" runs a read-only script with one UAC prompt.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -24,14 +26,74 @@ namespace KPSH
         readonly ScanProgress progress = new ScanProgress();
         string stage = "";
         DateTime stageSince;
-        /// <summary>Raised on the UI thread when a scan finishes or administrator details arrive.</summary>
+        /// <summary>Raised on the UI thread when a scan finishes, administrator details arrive or the suggestions change.</summary>
         public event Action Updated;
+
+        // Phase 2: rule catalogue, what it finds on this PC, and the suggestions built from it
+        RuleCatalog catalog;
+        string catalogError = "";
+        Detection detection;
+        PathTokens tokens;
+        Recommendation rec;
+        bool detecting;
+
+        string Preset { get { string v = Settings.Get("storage.preset", "balanced"); return RuleCatalog.Presets.Contains(v) ? v : "balanced"; } }
+        string RolePreset { get { return Settings.Get("storage.rolePreset", "auto"); } }
 
         void EnsureLoaded()
         {
             if (loaded) return;
             loaded = true;
             report = Scanner.Load();
+            if (report != null) StartDetect();
+        }
+
+        void LoadCatalog()
+        {
+            if (catalog != null) return;
+            try
+            {
+                var c = RuleCatalog.Load(RuleCatalog.DefaultFile);
+                var errors = c.Validate();
+                if (errors.Count > 0) { catalogError = string.Join("; ", errors.ToArray()); Log.Info(Id, "rule file problems: " + catalogError); return; }
+                catalog = c; catalogError = "";
+            }
+            catch (Exception ex) { catalogError = ex.Message; Log.Error(Id, "load rules", ex); }
+        }
+
+        /// <summary>Applies the cleanup rules to this PC on a worker thread (only reads), then rebuilds the suggestions.</summary>
+        public void StartDetect()
+        {
+            if (detecting || report == null) return;
+            LoadCatalog();
+            if (catalog == null) { Raise(); return; }
+            detecting = true;
+            var r = report; var cat = catalog;
+            var t = new Thread(() =>
+            {
+                Detection d = null; PathTokens k = null;
+                try { k = PathTokens.ThisPc(r); d = Classifier.Detect(cat, k, r, null); }
+                catch (Exception ex) { Log.Error(Id, "check rules", ex); }
+                App.OnUi(() =>
+                {
+                    detecting = false;
+                    if (d != null && r == report)
+                    {
+                        detection = d; tokens = k; Recommend();
+                        Log.Info(Id, "rules checked: " + d.Findings.Count + " found, " + d.Skipped.Count + " skipped (protected or already linked), " + d.AdminPaths.Count + " need administrator details");
+                    }
+                    Raise();
+                });
+            }, 64 * 1024 * 1024) { IsBackground = true, Name = "storage-rules" };
+            t.Start();
+        }
+
+        void Recommend()
+        {
+            rec = null;
+            if (detection == null || report == null || catalog == null) return;
+            try { rec = Recommender.Build(catalog, tokens, report, detection, RolePreset, DateTime.Now); }
+            catch (Exception ex) { Log.Error(Id, "suggestions", ex); }
         }
 
         public override string Status
@@ -65,6 +127,7 @@ namespace KPSH
                     {
                         report = r; loaded = true; Scanner.Save(r);
                         Log.Info(Id, "scan done in " + (r.DurationMs / 1000) + " s: " + r.Drives.Count + " drives, " + r.Programs.Count + " programs, " + r.Games.Count + " games");
+                        detection = null; rec = null; StartDetect();
                     }
                     else Log.Info(Id, "scan cancelled");
                     Raise();
@@ -81,7 +144,11 @@ namespace KPSH
         {
             string ps1 = Path.Combine(Paths.ScriptDir, "storage-admin-details.ps1");
             string outFile = Inventory.AdminFile;
-            var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + ps1 + "\" -Out \"" + outFile + "\"")
+            // rule folders a normal user cannot read: the script measures them (it only reads)
+            string pathsFile = Path.Combine(Paths.DataDir, "storage-admin-paths.txt");
+            try { File.WriteAllLines(pathsFile, detection != null ? detection.AdminPaths.Distinct().ToArray() : new string[0], new System.Text.UTF8Encoding(false)); }
+            catch (Exception ex) { Log.Error(Id, "write admin paths", ex); }
+            var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + ps1 + "\" -Out \"" + outFile + "\" -Paths \"" + pathsFile + "\"")
                       { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
             Process proc;
             try { proc = Process.Start(psi); }
@@ -98,6 +165,7 @@ namespace KPSH
                     status.Text = ok ? "Administrator details collected " + DateTime.Now.ToString("HH:mm") + "." : "Administrator details could not be collected; see logs\\app.log.";
                     Log.Info(Id, ok ? "administrator details collected" : "administrator details missing");
                     Raise();
+                    if (ok) StartDetect();
                 });
             }) { IsBackground = true };
             t.Start();
@@ -111,22 +179,35 @@ namespace KPSH
             EnsureLoaded();
             var tabs = new SubTabs();
             tabs.Add("Overview", () => Rebuilding(OverviewPage));
+            tabs.Add("Suggestions", () => Rebuilding(SuggestionsPage));
             tabs.Add("Folders & files", () => Rebuilding(FoldersPage));
             tabs.Add("Programs & games", () => Rebuilding(ProgramsPage));
             tabs.Add("Windows space", () => Rebuilding(WindowsPage));
             return tabs;
         }
 
+        /// <summary>A panel that can hold the keyboard focus while its page is rebuilt, so a key press never lands on another control.</summary>
+        class HostPanel : Panel
+        {
+            public HostPanel() { SetStyle(ControlStyles.Selectable, true); TabStop = false; }
+        }
+
         Control Rebuilding(Func<Control> build)
         {
-            var host = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Page };
+            var host = new HostPanel { Dock = DockStyle.Fill, BackColor = Theme.Page };
             Action fill = () =>
             {
                 if (host.IsDisposed) return;
+                bool hadFocus = host.ContainsFocus;
+                var oldScroll = host.Controls.Count > 0 && host.Controls[0] is ScrollableControl ? ((ScrollableControl)host.Controls[0]).AutoScrollPosition : Point.Empty;
+                if (hadFocus) host.Focus();
                 host.SuspendLayout();
                 while (host.Controls.Count > 0) { var old = host.Controls[0]; host.Controls.Remove(old); old.Dispose(); }
                 var c = build(); c.Dock = DockStyle.Fill; host.Controls.Add(c);
                 host.ResumeLayout();
+                // keep the reader where they were (AutoScrollPosition reads negative, is set positive)
+                var sc = c as ScrollableControl;
+                if (sc != null && oldScroll != Point.Empty) sc.AutoScrollPosition = new Point(-oldScroll.X, -oldScroll.Y);
             };
             fill();
             Action onUpdate = () => fill();
@@ -153,7 +234,7 @@ namespace KPSH
             p.Buttons("Scan all drives", (Action)StartScan, "Stop", (Action)CancelScan,
                       "Administrator details", (Action)(() => CollectAdminDetails(adminStatus)));
             adminStatus = p.Note(report != null && report.Admin != null ? "Administrator details from " + report.Admin.CollectedAt.ToString("d MMM HH:mm") + "." :
-                                 "Administrator details (program last-run dates, disk wear, shadow copies, component store) need one administrator prompt. The script only reads.");
+                                 "Administrator details (program last-run dates, disk wear, shadow copies, component store, search index, old Store app versions) need one administrator prompt. The script only reads.");
 
             OverviewBody(p);
             return p.Panel;
@@ -216,6 +297,184 @@ namespace KPSH
                        "and links it from both WinSxS and System32 (hard links), so they are counted twice. Use folder totals to compare, not to add up.");
             int denied = report.Drives.Sum(d => d.Denied.Count), links = report.Drives.Sum(d => d.Links.Count);
             p.Note(denied + " folders could not be read (protected by Windows) and " + links + " links were not followed, so nothing is counted twice. See 'Folders & files'.");
+        }
+
+        // ---------- Suggestions (phase 2: look only) ----------
+
+        static readonly string[] PresetNames = { "Minimal", "Balanced", "Aggressive" };
+
+        static ComboBox Combo(IEnumerable<string> items, int selected)
+        {
+            var c = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.Body, Margin = new Padding(0, 0, 16, 0) };
+            int w = 120;
+            foreach (var s in items) { c.Items.Add(s); w = Math.Max(w, TextRenderer.MeasureText(s, Theme.Body).Width + 40); }
+            c.Width = w;
+            if (selected >= 0 && selected < c.Items.Count) c.SelectedIndex = selected;
+            return c;
+        }
+
+        static Label BarLabel(string text)
+        {
+            return new Label { UseMnemonic = false, Text = text, Font = Theme.Body, ForeColor = Theme.Text, AutoSize = true, Margin = new Padding(0, 6, 6, 0) };
+        }
+
+        Control SuggestionsPage()
+        {
+            var p = new PageBuilder();
+            p.Header("Suggestions", "What could free space, and a role for each drive. This page only suggests: nothing is changed. Carrying out a plan comes in a later version, and always asks you first.");
+            if (report == null) { p.Note("Scan first (Overview tab)."); return p.Panel; }
+            if (catalog == null && catalogError.Length > 0)
+            {
+                p.Note("The rule file (rules\\storage-rules.json) has a problem, so nothing is suggested: " + catalogError).ForeColor = Theme.Bad;
+                return p.Panel;
+            }
+            p.Live(() => detecting ? "Checking the cleanup rules..." : detection == null ? "Not checked yet." :
+                         "Checked " + detection.At.ToString("d MMM HH:mm") + ": " + (rec != null ? rec.Suggestions.Count : 0) + " suggestions.",
+                   () => detecting ? Theme.Accent : Theme.Good);
+
+            // preset and role preset
+            var bar = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 4, 0, 4) };
+            var preset = Combo(PresetNames, Array.IndexOf(RuleCatalog.Presets, Preset));
+            preset.SelectionChangeCommitted += delegate
+            {
+                Settings.Set("storage.preset", RuleCatalog.Presets[preset.SelectedIndex]);
+                App.OnUi(Raise);
+            };
+            bar.Controls.Add(BarLabel("Preset:")); bar.Controls.Add(preset);
+            bar.Controls.Add(PageBuilder.MakeButton("Check again", StartDetect));
+            p.Panel.Controls.Add(bar);
+            if (rec == null || catalog == null) { p.Note(detecting ? "One moment..." : "No suggestions yet."); return p.Panel; }
+
+            string presetId = Preset;
+            Func<Suggestion, string> choice = s => s.Choice(presetId);
+            string sys = report.Space.SystemDrive;
+            var proj = Recommender.Project(rec.Suggestions, choice, false);
+            long gain, free = report.DriveSpace.ContainsKey(sys) ? report.DriveSpace[sys][1] : -1;
+            proj.TryGetValue(sys, out gain);
+            Func<long, string> nb = b => Fmt.Bytes(b).Replace(' ', ' ');   // a size never breaks across lines
+            var head = p.Note("With " + PresetNames[Array.IndexOf(RuleCatalog.Presets, presetId)] + ", " + sys + " would go from " + nb(free) + " free to about " +
+                              nb(free + gain) + " free (" + nb(gain) + " freed).");
+            head.Font = Theme.Bold; head.ForeColor = Theme.Text;
+            var others = proj.Where(kv => !kv.Key.Equals(sys, StringComparison.OrdinalIgnoreCase) && Math.Abs(kv.Value) >= 1L << 20).OrderBy(kv => kv.Key)
+                             .Select(kv => kv.Key + " " + (kv.Value > 0 ? "frees " + nb(kv.Value) : "takes " + nb(-kv.Value))).ToArray();
+            if (others.Length > 0) p.Note("Other drives: " + string.Join(", ", others) + ".").ForeColor = Theme.Text;
+            p.Note("Minimal: only things that are safe to remove. Balanced: also caches, Windows settings that can be changed back, and moving app data. " +
+                   "Aggressive: also steps that cannot be undone (component reset base) and old installers. Uninstalling is never chosen for you.");
+
+            // suggestions, grouped by section
+            p.Section("Suggestions");
+            var lv = p.Table(new[] { "Item", "Size", "Choice", "Frees", "Risk", "Where" }, new[] { 260, 95, 230, 80, 70, 300 }, 120, 5);
+            lv.ShowGroups = true;
+            var groups = new Dictionary<string, ListViewGroup>();
+            foreach (var sec in catalog.Sections) { var g = new ListViewGroup(sec.Name); groups[sec.Id] = g; lv.Groups.Add(g); }
+            int rows = 0;
+            foreach (var sec in catalog.Sections)
+                foreach (var s in rec.Suggestions.Where(x => x.Section == sec.Id).OrderByDescending(x => x.ReclaimOf(choice(x))).ThenByDescending(x => x.Bytes))
+                {
+                    var a = s.Action(choice(s));
+                    long frees = s.ReclaimOf(choice(s));
+                    string where = s.Path + (s.Paths.Count > 1 ? "  (" + s.Paths.Count + " folders)" : "") + (s.Target.Length > 0 ? "  ->  " + s.Target : "");
+                    var it = Row(s.Title, s.NeedsAdmin ? "needs admin" : Fmt.Bytes(s.Bytes), a != null ? a.Label : "Keep",
+                                 s.NeedsAdmin ? "-" : a != null && a.Kind == "manual" ? "by hand" : frees > 0 ? Fmt.Bytes(frees) : "-", Cap(s.Risk), where);
+                    it.Group = groups[sec.Id]; it.Tag = s;
+                    if (s.NeedsAdmin || a == null || a.Kind == "keep") it.ForeColor = Theme.Muted;
+                    else if (s.Risk == "high") it.ForeColor = Theme.Bad;
+                    lv.Items.Add(it); rows++;
+                }
+            lv.Height = Math.Min(520, 34 + rows * 21 + catalog.Sections.Count * 34);
+            foreach (var g in groups.Values.Where(g => g.Items.Count == 0).ToList()) lv.Groups.Remove(g);
+
+            var details = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Font = Theme.Body, Height = 170, BackColor = Theme.Card,
+                                        BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 0, 0, 8),
+                                        Text = "Select a suggestion to see why it is suggested and what each option does. Double-click to open its folder." };
+            p.Full(details);
+            lv.SelectedIndexChanged += delegate
+            {
+                if (lv.SelectedItems.Count == 0) return;
+                var s = lv.SelectedItems[0].Tag as Suggestion;
+                if (s != null) details.Text = Details(s, presetId);
+            };
+            lv.DoubleClick += delegate
+            {
+                if (lv.SelectedItems.Count == 0) return;
+                var s = lv.SelectedItems[0].Tag as Suggestion;
+                if (s == null) return;
+                string path = Directory.Exists(s.Path) ? s.Path : Path.GetDirectoryName(s.Path);
+                if (!string.IsNullOrEmpty(path) && Directory.Exists(path)) Process.Start("explorer.exe", "\"" + path + "\"");
+            };
+
+            // manual steps
+            var steps = Recommender.ManualSteps(rec.Suggestions, choice);
+            p.Section("Steps to do by hand");
+            for (int i = 0; i < steps.Count; i++) p.Note((i + 1) + ".  " + steps[i]).ForeColor = Theme.Text;
+
+            // space by category
+            p.Section("Space by category");
+            var letters = rec.Categories.Keys.OrderBy(x => x).ToList();
+            var cols = new List<string> { "Category" }; cols.AddRange(letters); cols.Add("All drives");
+            var widths = new List<int> { 220 }; widths.AddRange(letters.Select(l => 100)); widths.Add(110);
+            var ct = p.Table(cols.ToArray(), widths.ToArray(), 34 + catalog.Categories.Count * 21, 0);
+            foreach (var c in catalog.Categories)
+            {
+                var cells = new List<string> { c.Name };
+                long all = 0;
+                foreach (var l in letters) { long v; rec.Categories[l].TryGetValue(c.Id, out v); all += v; cells.Add(Fmt.Bytes(v)); }
+                cells.Add(Fmt.Bytes(all));
+                ct.Items.Add(Row(cells.ToArray()));
+            }
+            p.Note("Each drive adds up to the space Windows reports as used. Files counted twice through hard links (WinSxS) are taken off 'Windows'; " +
+                   "space the scan could not see (protected folders, file-system data) is under 'Other'.");
+
+            // drive roles
+            p.Section("Drive roles");
+            var rbar = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 4, 0, 4) };
+            var rp = Combo(catalog.RolePresets.Select(x => x.Name), catalog.RolePresets.FindIndex(x => x.Id == RolePreset));
+            if (rp.SelectedIndex < 0 && rp.Items.Count > 0) rp.SelectedIndex = 0;
+            rp.SelectionChangeCommitted += delegate
+            {
+                Settings.Set("storage.rolePreset", catalog.RolePresets[rp.SelectedIndex].Id);
+                App.OnUi(() => { Recommend(); Raise(); });
+            };
+            rbar.Controls.Add(BarLabel("Roles:")); rbar.Controls.Add(rp);
+            p.Panel.Controls.Add(rbar);
+            var rt = p.Table(new[] { "Drive", "Role", "Free", "Disk" }, new[] { 60, 300, 90, 300 }, 34 + rec.Roles.Count * 21, 3);
+            foreach (var r in rec.Roles)
+            {
+                var it = Row(r.Letter, r.RoleName, Fmt.Bytes(r.Free), r.Disk);
+                if (r.Warning.Length > 0) it.ForeColor = Theme.Bad;
+                rt.Items.Add(it);
+            }
+            foreach (var r in rec.Roles)
+            {
+                p.Note(r.Letter + "  " + r.Reason).ForeColor = Theme.Text;
+                if (r.Warning.Length > 0) p.Note(r.Letter + "  " + r.Warning).ForeColor = Theme.Bad;
+            }
+            foreach (var n in rec.Notes) p.Note(n);
+            return p.Panel;
+        }
+
+        string Details(Suggestion s, string presetId)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine(s.Title + "  (" + (s.NeedsAdmin ? "size needs administrator details" : Fmt.Bytes(s.Bytes)) + ", risk: " + s.Risk + ")");
+            sb.AppendLine(s.Why);
+            if (s.Note.Length > 0) sb.AppendLine(s.Note);
+            sb.AppendLine();
+            sb.AppendLine("Where: " + s.Path);
+            foreach (var x in s.Paths.Take(12)) if (x != s.Path) sb.AppendLine("   " + x);
+            if (s.Paths.Count > 12) sb.AppendLine("   ... and " + (s.Paths.Count - 12) + " more");
+            if (s.Target.Length > 0) sb.AppendLine("Would move to: " + s.Target + " (a junction at the old place points there)");
+            sb.AppendLine();
+            sb.AppendLine("Options (" + PresetNames[Array.IndexOf(RuleCatalog.Presets, presetId)] + " picks: " + (s.Action(s.Choice(presetId)) ?? s.Actions[0]).Label + "):");
+            foreach (var a in s.Actions)
+            {
+                long f = s.ReclaimOf(a.Id);
+                sb.AppendLine("  - " + a.Label + (a.Kind == "keep" ? "" : a.Kind == "manual" ? " (you do this yourself)" :
+                              " (frees " + Fmt.Bytes(f) + "; " + (a.Reversible ? "can be undone" : "cannot be undone") + ")") + (a.Note.Length > 0 ? ". " + a.Note : ""));
+            }
+            if (s.Processes.Count > 0) sb.AppendLine("Close first: " + string.Join(", ", s.Processes.ToArray()));
+            if (s.Manual.Length > 0) sb.AppendLine("By hand: " + s.Manual);
+            return sb.ToString().TrimEnd().Replace("\r\n", "\n").Replace("\n", "\r\n");
         }
 
         Control FoldersPage()
