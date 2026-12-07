@@ -21,6 +21,7 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
   - The camera hotkeys can now be changed in the app.
 - Keyboard map: every key label fits on one line (font shrinks to fit), the full numpad is visible, and F12 no longer carries a "Chrome" label.
 - The start-with-Windows entry follows the app if its folder moves.
+- Sogou guard records install attempts silently (no pop-up per attempt). A new **Report** button groups the log by source (program and update task) and by day; "Open attempt log" moved next to it.
 ### Planned
 - Permission ledger, safe cleaner (see docs/ROADMAP.md); log rotation for `logs/app.log`.
 

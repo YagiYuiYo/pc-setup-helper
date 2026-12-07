@@ -78,7 +78,71 @@ namespace KPSH
             string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  #" + attempts + "  " + what;
             try { File.AppendAllText(LogFile, line + "\r\n", Encoding.UTF8); } catch { }
             Log.Info(Id, what);
-            App.OnUi(() => { App.Notify("Sogou install attempt blocked/recorded (#" + attempts + ")."); App.RaiseStatusChanged(); });
+            App.OnUi(() => App.RaiseStatusChanged());   // silent: no pop-up; see the Report button on the page
+        }
+
+        // ---- report ----
+        static readonly Regex LogLine = new Regex(@"^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\s+#\d+\s+(.*)$");
+
+        /// <summary>Groups the attempt log into a short plain-text report: totals, per source, per day.</summary>
+        public string BuildReport()
+        {
+            string[] lines;
+            try { lines = File.Exists(LogFile) ? File.ReadAllLines(LogFile, Encoding.UTF8) : new string[0]; } catch (Exception ex) { return "The log could not be read: " + ex.Message; }
+            var bySource = new SortedDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var byDay = new SortedDictionary<string, int>();
+            var firstSeen = new Dictionary<string, string>(); var lastSeen = new Dictionary<string, string>();
+            int total = 0;
+            foreach (var raw in lines)
+            {
+                var m = LogLine.Match(raw.Trim('\uFEFF', ' '));
+                if (!m.Success) continue;
+                total++;
+                string day = m.Groups[1].Value, when = day + " " + m.Groups[2].Value, src = Source(m.Groups[3].Value);
+                int n; bySource[src] = bySource.TryGetValue(src, out n) ? n + 1 : 1;
+                byDay[day] = byDay.TryGetValue(day, out n) ? n + 1 : 1;
+                if (!firstSeen.ContainsKey(src)) firstSeen[src] = when;
+                lastSeen[src] = when;
+            }
+            var sb = new StringBuilder();
+            sb.AppendLine("Sogou guard report  -  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"));
+            sb.AppendLine();
+            if (total == 0) { sb.AppendLine("No attempts recorded."); return sb.ToString(); }
+            sb.AppendLine("Total attempts recorded: " + total + "  (" + byDay.Count + " day" + (byDay.Count == 1 ? "" : "s") + ")");
+            sb.AppendLine();
+            sb.AppendLine("By source");
+            foreach (var kv in bySource)
+                sb.AppendLine("  " + kv.Value.ToString().PadLeft(4) + "  " + kv.Key + "\r\n        first " + firstSeen[kv.Key] + ", last " + lastSeen[kv.Key]);
+            sb.AppendLine();
+            sb.AppendLine("By day (newest first)");
+            var days = new List<string>(byDay.Keys); days.Reverse();
+            foreach (var d in days) sb.AppendLine("  " + d + "  " + byDay[d]);
+            sb.AppendLine();
+            sb.AppendLine("These are only recorded, not blocked. Sogou Pinyin itself is not touched.");
+            return sb.ToString();
+        }
+
+        // "process started: SGBizLauncher  "...exe" -lappid=tabexpupdate" -> "SGBizLauncher -lappid=tabexpupdate"
+        static string Source(string what)
+        {
+            const string ps = "process started: ";
+            if (!what.StartsWith(ps)) { int c = what.IndexOf(':'); return c > 0 ? what.Substring(0, c) : what; }
+            string rest = what.Substring(ps.Length);
+            int sp = rest.IndexOf(' '); string name = sp < 0 ? rest : rest.Substring(0, sp);
+            var arg = Regex.Match(rest, @"-lappid=\S+");
+            return arg.Success ? name + " " + arg.Value : name;
+        }
+
+        void ShowReport()
+        {
+            using (var f = new Form { Text = "Sogou guard report", Width = 640, Height = 520, StartPosition = FormStartPosition.CenterScreen, ShowIcon = false, MinimizeBox = false })
+            {
+                var tb = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill,
+                                       Font = new System.Drawing.Font("Consolas", 10f), BackColor = Theme.Page, Text = BuildReport() };
+                tb.Select(0, 0);
+                f.Controls.Add(tb);
+                f.ShowDialog();
+            }
         }
 
         int CountExisting()
@@ -210,8 +274,10 @@ namespace KPSH
         {
             var p = new PageBuilder();
             p.Header(Title, Summary);
-            p.Toggle("Watch and record install attempts", "Checks for the add-ons' programs, new folders and new Sogou-published programs every 5 seconds.", Enabled, v => Enabled = v);
+            p.Toggle("Watch and record install attempts", "Checks for the add-ons' programs, new folders and new Sogou-published programs every 5 seconds. Attempts are recorded silently, without pop-ups.", Enabled, v => Enabled = v);
             p.Live(() => "Attempts recorded so far: " + attempts, () => attempts > 0 ? Theme.Warn : Theme.Good);
+            p.Buttons("Report", (Action)ShowReport,
+                      "Open attempt log", (Action)(() => { if (!File.Exists(LogFile)) File.WriteAllText(LogFile, ""); Process.Start("notepad.exe", "\"" + LogFile + "\""); }));
 
             p.Section("Blocked install locations");
             var lv = p.Table(new[] { "Folder", "State" }, new[] { 620, 160 }, 230);
@@ -226,8 +292,7 @@ namespace KPSH
                 }
             };
             fill();
-            p.Buttons("Re-check", fill, "Re-lock all", (Action)(() => { LockAll(); fill(); }),
-                      "Open attempt log", (Action)(() => { if (!File.Exists(LogFile)) File.WriteAllText(LogFile, ""); Process.Start("notepad.exe", "\"" + LogFile + "\""); }));
+            p.Buttons("Re-check", fill, "Re-lock all", (Action)(() => { LockAll(); fill(); }));
             p.Note("Each location is an empty folder that nobody may write into or delete, so the add-on installers cannot recreate it. " +
                    "Sogou Pinyin keeps working normally. 'sogoupdf' may show 'has files' until the next restart (one menu file was still loaded in Explorer); the app finishes it automatically at start.");
 
