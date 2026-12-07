@@ -39,6 +39,10 @@ namespace KPSH
         // Phase 3: the recommendation for this PC and the owner's plan (data\storage-plan.json)
         Advice advice;
         PlanState plan;
+        // Phase 4: the plan as a script and its last dry run
+        bool dryRunning;
+        string dryRunOutput = "";
+        DateTime dryRunAt;
 
         string RolePreset { get { return Settings.Get("storage.rolePreset", "auto"); } }
 
@@ -469,6 +473,7 @@ namespace KPSH
             p.Section("Steps to do by hand");
             for (int i = 0; i < steps.Count; i++) p.Note((i + 1) + ".  " + steps[i]).ForeColor = Theme.Text;
 
+            ScriptSection(p);
             DriveMap(p);
             p.Panel.HandleCreated += delegate { p.Panel.BeginInvoke((Action)(() => { if (!p.Panel.IsDisposed) p.Panel.PerformLayout(); })); };
             return p.Panel;
@@ -546,7 +551,7 @@ namespace KPSH
                 int r = g.Rows.Add();
                 var row = g.Rows[r];
                 row.Tag = s;
-                row.Cells[0].Value = s.Title; row.Cells[1].Value = s.NeedsAdmin ? "needs admin" : Fmt.Bytes(s.Bytes);
+                row.Cells[0].Value = s.Title + (rec.Suggestions.Count(x => x.Title == s.Title) > 1 && s.Drive.Length > 0 ? " on " + s.Drive : ""); row.Cells[1].Value = s.NeedsAdmin ? "needs admin" : Fmt.Bytes(s.Bytes);
                 var cb = (DataGridViewComboBoxCell)row.Cells[2];
                 foreach (var x in s.Actions) cb.Items.Add(x.Label);
                 cb.Value = a.Label;
@@ -695,6 +700,79 @@ namespace KPSH
             if (s.Processes.Count > 0) sb.AppendLine("Close first: " + string.Join(", ", s.Processes.ToArray()));
             if (s.Manual.Length > 0) sb.AppendLine("By hand: " + s.Manual);
             return sb.ToString().TrimEnd();
+        }
+
+        // ---------- phase 4: the plan as a script (export and dry run; the app itself still changes nothing) ----------
+
+        static string ScriptFile { get { return Path.Combine(Paths.DataDir, "storage-plan.ps1"); } }
+
+        ScriptPlan WriteScript()
+        {
+            var sp = ScriptWriter.Plan(catalog, tokens, report, rec, ChoiceOf);
+            Paths.Ensure();
+            File.WriteAllText(ScriptFile, ScriptWriter.Write(sp, catalog, tokens, Paths.LogDir, DateTime.Now), System.Text.Encoding.ASCII);
+            Log.Info(Id, "plan script written: " + sp.Steps.Count + " steps, " + sp.Skipped.Count + " left out");
+            return sp;
+        }
+
+        void ExportScript()
+        {
+            if (rec == null || tokens == null) return;
+            WriteScript();
+            Process.Start("explorer.exe", "/select,\"" + ScriptFile + "\"");
+        }
+
+        /// <summary>Runs the plan script with -WhatIf, unelevated: it measures and reports what it would do and changes nothing.</summary>
+        void StartDryRun()
+        {
+            if (dryRunning || rec == null || tokens == null) return;
+            WriteScript();
+            dryRunning = true; dryRunOutput = ""; dryRunAt = DateTime.Now;
+            Raise();
+            var t = new Thread(() =>
+            {
+                string o;
+                try
+                {
+                    var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + ScriptFile + "\" -WhatIf")
+                    { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, StandardOutputEncoding = System.Text.Encoding.UTF8 };
+                    using (var p = Process.Start(psi))
+                    {
+                        var err = p.StandardError.ReadToEndAsync();
+                        o = p.StandardOutput.ReadToEnd();
+                        if (!p.WaitForExit(15 * 60 * 1000)) { try { p.Kill(); } catch { } o += "\r\nStopped: the dry run took longer than 15 minutes."; }
+                        string e = err.Result;
+                        if (e.Trim().Length > 0) o += "\r\nErrors:\r\n" + e;
+                    }
+                }
+                catch (Exception ex) { o = "The dry run could not start: " + ex.Message; Log.Error(Id, "dry run", ex); }
+                App.OnUi(() => { dryRunning = false; dryRunOutput = o.Replace("\r\n", "\n").Replace("\n", "\r\n").Trim(); Log.Info(Id, "dry run finished"); Raise(); });
+            }) { IsBackground = true, Name = "storage-dry-run" };
+            t.Start();
+        }
+
+        void ScriptSection(PageBuilder p)
+        {
+            p.Section("Carry out the plan");
+            var sp = ScriptWriter.Plan(catalog, tokens, report, rec, ChoiceOf);
+            var head = p.Note("The plan becomes one script with " + sp.Steps.Count + " step" + (sp.Steps.Count == 1 ? "" : "s") + ", freeing about " + Nb(sp.Bytes) + " across all drives. " +
+                              (sp.NeedsAdmin ? "It needs administrator rights." : "It needs no administrator rights.") + " It asks Y/N before every step, logs everything and keeps undo information. " +
+                              "Moved folders keep their original as '<name>.__old': the script never deletes it.");
+            head.ForeColor = Theme.Text;
+            foreach (var x in sp.Skipped) p.Note("Left out: " + x);
+            p.Buttons("Dry run (changes nothing)", (Action)StartDryRun, "Export script", (Action)ExportScript);
+            p.Note("Dry run: the script only measures and reports what it would do. Export: saves it as data\\storage-plan.ps1 so you can read it. " +
+                   "The app does not run it for real yet; to run it yourself, open PowerShell as administrator and paste:");
+            var cmd = new TextBox { ReadOnly = true, Font = new Font("Consolas", 10f), BackColor = Theme.Card, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 0, 0, 8),
+                                    Text = "powershell -NoProfile -ExecutionPolicy Bypass -File \"" + ScriptFile + "\"" };
+            p.Full(cmd);
+            if (dryRunning) { p.Live(() => "Dry run in progress (" + (int)(DateTime.Now - dryRunAt).TotalSeconds + " s)...", () => Theme.Accent); return; }
+            if (dryRunOutput.Length == 0) return;
+            var l = p.Note("Dry run of " + dryRunAt.ToString("d MMM HH:mm") + ":");
+            l.Font = Theme.Bold; l.ForeColor = Theme.Text;
+            var box = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = true, Font = new Font("Consolas", 9.5f), Height = 360,
+                                    BackColor = Theme.Card, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 0, 0, 8), Text = dryRunOutput };
+            p.Full(box);
         }
 
         Control FoldersPage()

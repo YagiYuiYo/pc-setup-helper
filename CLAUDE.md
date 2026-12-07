@@ -17,7 +17,8 @@ src/Modules/            one class per sidebar page
 src/Hotkeys/            hotkey text/probe, Windows + app hotkey catalogue, the hotkey tabs and dialogs
 src/Storage/            storage engine: Walker (file walk), Inventory (disks, programs, games, Windows space), Scan (report),
                         Rules (catalogue + path tokens), Classifier (findings, categories), Recommender (roles, suggestions, presets),
-                        Advisor (habits, recommended plan, target, comparison, saved plan in data\storage-plan.json)
+                        Advisor (habits, recommended plan, target, comparison, saved plan in data\storage-plan.json),
+                        ScriptWriter (the plan as one PowerShell script: dry run with -WhatIf, Y/N per step, journal)
 rules/                  data files the app reads at run time (storage-rules.json); keep them valid - a test checks the shipped catalogue
 tests/                  console test runner and made-up fixtures; run tests\run-tests.bat (never put real scan data in fixtures)
 scripts/                PowerShell helpers the app runs

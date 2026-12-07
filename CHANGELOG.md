@@ -44,7 +44,12 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
   - Free-space target for the system drive (default 35-40 GB), set with a two-dot slider from 0 to the size of the drive, a capacity bar now and after the plan by category with the target band dashed, a drive map with a category bar per drive, and usage by type.
   - Every option can be changed in the tables; your changes and target are kept in `data\storage-plan.json` between scans, with "Undo my changes".
   - App data that can move now offers two places: a fast drive for data in use and the archive drive for data rarely opened.
-### Planned
+- **Storage** phase 4: the plan becomes a script (the app itself still changes nothing).
+  - "Carry out the plan" on the Plan tab: **Dry run** runs the script with -WhatIf, without administrator rights; it measures and lists what each step would do and changes nothing. **Export script** saves it as `data\storage-plan.ps1` and shows the command to run it yourself as administrator.
+  - The script asks Y/N before every step and asks you to close apps that use the files; it logs everything to `logs\` and keeps undo information (`storage-journal-*.jsonl`).
+  - Safety checks run again inside the script: protected folders are refused, old Store app versions are removed only if a newer version is installed (and nothing is touched if the installed list cannot be read), and ownership is taken with SIDs so it works on any Windows language.
+  - Moving app data: copy, check file count and size, rename the original to `<name>.__old`, link the old place to the copy, and roll back if the link fails. The original is never deleted; the script lists it for you to delete once the app works.
+  - The same item on several drives is now named with its drive (e.g. "Recycle Bin on D:").
 - Permission ledger, safe cleaner (see docs/ROADMAP.md); log rotation for `logs/app.log`.
 
 ## [0.1.0] - 2026-12-07
