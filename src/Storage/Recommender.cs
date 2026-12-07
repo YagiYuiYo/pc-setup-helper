@@ -20,15 +20,26 @@ namespace KPSH.Storage
         public string Target = "", TargetDrive = "";   // where a move or relocation would put the data
         public List<string> Paths = new List<string>();
         public List<string> Processes = new List<string>();
+        public string Key = "";                        // stable between scans: rule + path; used to remember the owner's choices
         public long Bytes = -1;
         public bool NeedsAdmin;
+        public DateTime LastUsed;                      // newest last-write time inside (MinValue = unknown)
         public List<RuleAction> Actions = new List<RuleAction>();
+        public Dictionary<string, string> ActionTargets = new Dictionary<string, string>();   // move action id -> destination folder
         public Dictionary<string, string> Presets = new Dictionary<string, string>();
         public Dictionary<string, long> Reclaim = new Dictionary<string, long>();
 
         public string Choice(string preset) { string a; return Presets.TryGetValue(preset, out a) ? a : "keep"; }
         public RuleAction Action(string id) { return Actions.FirstOrDefault(a => a.Id == id); }
         public long ReclaimOf(string actionId) { long v; return Reclaim.TryGetValue(actionId, out v) ? v : 0; }
+        /// <summary>The drive an action puts data on (moves and the page file), or "" when it only frees space.</summary>
+        public string TargetDriveFor(string actionId)
+        {
+            string t;
+            if (ActionTargets.TryGetValue(actionId, out t) && t.Length >= 2) return t.Substring(0, 2).ToUpperInvariant();
+            var a = Action(actionId);
+            return a != null && (a.Kind.StartsWith("pagefile") || a.Kind == "move-junction") ? TargetDrive : "";
+        }
     }
 
     public class Recommendation
@@ -125,17 +136,32 @@ namespace KPSH.Storage
                 {
                     Id = id(), RuleId = r.Id, Section = r.Section, Category = r.Category, Title = r.Title, Path = f.Path, Paths = f.Paths,
                     Why = r.Why, Risk = r.Risk, Manual = r.Manual, Note = f.Note, Drive = f.Drive, Bytes = f.Bytes, NeedsAdmin = f.NeedsAdmin,
-                    Processes = r.Processes, Actions = r.Actions, Presets = new Dictionary<string, string>(r.Presets),
-                    Reclaim = new Dictionary<string, long>(f.Reclaim), TargetDrive = f.TargetDrive
+                    Processes = r.Processes, Actions = r.Actions.Select(Clone).ToList(), Presets = new Dictionary<string, string>(r.Presets),
+                    Reclaim = new Dictionary<string, long>(f.Reclaim), TargetDrive = f.TargetDrive, LastUsed = f.LastUsed
                 };
-                if (r.Actions.Any(a => a.Kind == "move-junction"))
+                var move = s.Actions.FirstOrDefault(a => a.Kind == "move-junction");
+                if (move != null)
                 {
-                    var target = RelocationTarget(rec.Roles, sys, f.Bytes);
-                    if (target == null) { s.Note = "No other drive with enough free space."; s.Presets = Presets("keep", "keep", "keep"); }
+                    // two destinations: a fast drive for data in use, the archive drive for data that is rarely opened
+                    var fast = RelocationTarget(rec.Roles, sys, f.Bytes);
+                    var bulk = ArchiveTarget(rec.Roles, sys, f.Bytes);
+                    if (fast == null) { fast = bulk; bulk = null; }
+                    if (bulk != null && fast != null && bulk.Letter == fast.Letter) bulk = null;
+                    if (fast == null) { s.Note = "No other drive with enough free space."; s.Presets = Presets("keep", "keep", "keep"); s.Actions.Remove(move); }
                     else
                     {
-                        s.TargetDrive = target.Letter;
-                        s.Target = target.Letter + "\\Moved from " + sys.Substring(0, 1) + f.Path.Substring(2);
+                        string rel = "\\Moved from " + sys.Substring(0, 1) + f.Path.Substring(2);
+                        move.Label = "Move to " + fast.Letter + " and link back";
+                        s.ActionTargets[move.Id] = fast.Letter + rel;
+                        s.TargetDrive = fast.Letter; s.Target = fast.Letter + rel;
+                        if (bulk != null)
+                        {
+                            var arch = Clone(move);
+                            arch.Id = move.Id + "-archive"; arch.Label = "Move to " + bulk.Letter + " (archive) and link back";
+                            s.Actions.Insert(s.Actions.IndexOf(move) + 1, arch);
+                            s.ActionTargets[arch.Id] = bulk.Letter + rel;
+                            s.Reclaim[arch.Id] = s.ReclaimOf(move.Id);
+                        }
                     }
                 }
                 if (f.NeedsAdmin) s.Presets = Presets("keep", "keep", "keep");   // nothing to choose until it is measured
@@ -160,7 +186,7 @@ namespace KPSH.Storage
                 bool ssdRoom = rec.Roles.Any(r => r.Fast && !r.Letter.Equals(sys, StringComparison.OrdinalIgnoreCase) && r.Free > g.Bytes * 2);
                 rec.Suggestions.Add(new Suggestion
                 {
-                    Id = id(), Section = "drives", Category = "games", Title = g.Name + " is on a hard disk", Path = g.Folder, Drive = dr.Letter, Bytes = g.Bytes,
+                    Id = id(), RuleId = "game-on-hdd", Section = "drives", Category = "games", Title = g.Name + " is on a hard disk", Path = g.Folder, Drive = dr.Letter, Bytes = g.Bytes,
                     Risk = "low", Why = "Played in the last " + RecentGameDays + " days but installed on a hard disk; it loads faster from an SSD." + (ssdRoom ? "" : " No SSD has enough free space for it yet."),
                     Manual = g.Store == "Steam"
                         ? "Steam: add a library folder on an SSD (Settings > Storage), then for each game marked 'on a hard disk': right-click it > Properties > Installed Files > Move install folder."
@@ -175,7 +201,7 @@ namespace KPSH.Storage
                 var extra = copies.Skip(1).ToList();
                 var sg = new Suggestion
                 {
-                    Id = id(), Section = "drives", Category = "games", Title = copies[0].Name + " is installed " + copies.Count + " times", Path = copies[0].Folder,
+                    Id = id(), RuleId = "game-duplicate", Section = "drives", Category = "games", Title = copies[0].Name + " is installed " + copies.Count + " times", Path = copies[0].Folder,
                     Paths = copies.Select(g => g.Folder).ToList(), Drive = extra[0].Folder.Substring(0, 2).ToUpperInvariant(), Bytes = extra.Sum(g => g.Bytes), Risk = "low",
                     Why = "The same game is in more than one library. Keeping the copy played most recently (" + copies[0].Folder + ") frees the others.",
                     Manual = "Remove the extra copies of " + copies[0].Name + " through " + string.Join(" / ", copies.Select(g => g.Store).Distinct().ToArray()) + " (Uninstall), not by deleting folders.",
@@ -196,7 +222,7 @@ namespace KPSH.Storage
                 {
                     var sp = new Suggestion
                     {
-                        Id = id(), Section = "programs", Category = "programs", Title = p.Name, Path = p.Location, Drive = p.Location.Substring(0, 2).ToUpperInvariant(), Bytes = p.Bytes,
+                        Id = id(), RuleId = "unused-program", Section = "programs", Category = "programs", Title = p.Name, Path = p.Location, Drive = p.Location.Substring(0, 2).ToUpperInvariant(), Bytes = p.Bytes,
                         Risk = "medium", Why = "Windows has no record of it running in the last " + rec.PrefetchDays + " days. If you don't need it, uninstall it.",
                         Manual = "Uninstall " + p.Name + " in Settings > Apps > Installed apps (ms-settings:appsfeatures) if you no longer need it.",
                         Actions = new List<RuleAction> { Keep(), Manual("Uninstall it (by hand)") }, Presets = Presets("keep", "keep", "manual")
@@ -215,12 +241,13 @@ namespace KPSH.Storage
                 if (rec.Categories.TryGetValue(r.Letter, out c)) { long v; if (c.TryGetValue("personal", out v)) personal = v; }
                 rec.Suggestions.Add(new Suggestion
                 {
-                    Id = id(), Section = "drives", Category = "personal", Title = "Second copy of personal data on " + r.Letter, Path = r.Letter + "\\", Drive = r.Letter, Bytes = personal,
+                    Id = id(), RuleId = "second-copy", Section = "drives", Category = "personal", Title = "Second copy of personal data on " + r.Letter, Path = r.Letter + "\\", Drive = r.Letter, Bytes = personal,
                     Risk = "high", Why = r.Warning,
                     Manual = "Copy personal files that exist only on " + r.Letter + " to another disk or to cloud storage, and check the copy opens.",
                     Actions = new List<RuleAction> { Keep(), Manual("Make a second copy (by hand)") }, Presets = Presets("manual", "manual", "manual")
                 });
             }
+            foreach (var sg in rec.Suggestions) sg.Key = sg.RuleId + "|" + (sg.Path ?? "").ToLowerInvariant();
             if (report.Disks.All(d => d.PowerOnHours < 0)) rec.Notes.Add("Disk age and wear appear once 'Administrator details' have been collected.");
             return rec;
         }
@@ -268,6 +295,19 @@ namespace KPSH.Storage
             return n.Contains("redistributable") || n.StartsWith("steamworks") || n.StartsWith("steam linux runtime") || n.StartsWith("proton");
         }
 
+        static RuleAction Clone(RuleAction a)
+        {
+            return new RuleAction { Id = a.Id, Label = a.Label, Kind = a.Kind, Note = a.Note, Reversible = a.Reversible, Reclaim = a.Reclaim };
+        }
+
+        /// <summary>The drive for data that is rarely opened: a non-system drive with an archive-type role, a hard disk preferred, never one with a warning.</summary>
+        public static DriveRole ArchiveTarget(List<DriveRole> roles, string sys, long bytes)
+        {
+            return roles.Where(r => !r.Letter.Equals(sys, StringComparison.OrdinalIgnoreCase) && r.Warning.Length == 0 && r.Free > Math.Max(bytes, 0) * 2 + 10 * Gb
+                                    && (r.Role == "games" || r.Role == "everything" || r.Role == "backup"))
+                        .OrderBy(r => r.Fast).ThenByDescending(r => r.Free).FirstOrDefault();
+        }
+
         /// <summary>The drive a relocated folder goes to: a non-system drive with the "apps" role and room to spare, else any non-system drive.</summary>
         public static DriveRole RelocationTarget(List<DriveRole> roles, string sys, long bytes)
         {
@@ -299,10 +339,8 @@ namespace KPSH.Storage
                 long b = s.ReclaimOf(c);
                 if (b <= 0 || s.Drive.Length == 0) continue;
                 long v; d.TryGetValue(s.Drive, out v); d[s.Drive] = v + b;
-                if (s.TargetDrive.Length > 0 && (a.Kind == "move-junction" || a.Kind.StartsWith("pagefile")))
-                {
-                    d.TryGetValue(s.TargetDrive, out v); d[s.TargetDrive] = v - b;
-                }
+                string to = s.TargetDriveFor(c);
+                if (to.Length > 0) { d.TryGetValue(to, out v); d[to] = v - b; }
             }
             return d;
         }

@@ -38,6 +38,12 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
   - Also flags recently played games on a hard disk, games installed twice, and (with administrator details) programs Windows has no record of running.
   - Shows how much each preset would free per drive, why each item is suggested, what each option does and whether it can be undone, and the steps to do by hand.
 - "Administrator details" also measures folders a normal user cannot read (search index, crash dumps) and lists WindowsApps folders and registered app packages. Still read only.
+- **Storage** phase 3 (still look only): the Suggestions tab is now **Plan**.
+  - "Scan and plan" scans (or re-checks a recent scan), then works out what Minimal, Balanced and Aggressive would free on this PC and compares them with a **recommendation for this PC**: free space on the system drive after each, whether your target is reached, how much moves to other drives, how many changes, how many cannot be undone, and the steps by hand.
+  - The recommendation follows how you use the PC: caches of apps you used in the last week are kept, the Recycle Bin is kept if you deleted something in the last two weeks, Windows.old stays for ten days after an upgrade, laptops keep full hibernation, data in use moves to a fast drive and rarely opened data to the archive drive, and programs are never uninstalled for you. Only if the system drive would still be below your target does it go further, one step at a time (changes that can be undone first, then lower risk), and it says which options were raised for the target.
+  - Free-space target for the system drive (default 35-40 GB), a capacity bar now and after the plan by category with the target band dashed, a drive map with a category bar per drive, and usage by type.
+  - Every option can be changed in the tables; your changes and target are kept in `data\storage-plan.json` between scans, with "Undo my changes".
+  - App data that can move now offers two places: a fast drive for data in use and the archive drive for data rarely opened.
 ### Planned
 - Permission ledger, safe cleaner (see docs/ROADMAP.md); log rotation for `logs/app.log`.
 

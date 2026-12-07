@@ -16,6 +16,7 @@ namespace KPSH.Storage
         public List<string> Paths = new List<string>();   // several folders (e.g. old app versions); Path is then their parent
         public long Bytes = -1, Files;                    // -1 = not known yet
         public bool NeedsAdmin;
+        public DateTime LastUsed;                         // newest last-write time inside (MinValue = unknown)
         public string TargetDrive = "";                   // for the page file: the partition it would move to
         public Dictionary<string, long> Reclaim = new Dictionary<string, long>();   // action id -> bytes freed on Drive
     }
@@ -80,6 +81,7 @@ namespace KPSH.Storage
                     if (r.Detect == "file")
                     {
                         f.Bytes = Walker.FileSize(path); f.Files = 1;
+                        try { f.LastUsed = File.GetLastWriteTime(path); } catch { }
                     }
                     else if (Unreadable(path))
                     {
@@ -89,9 +91,9 @@ namespace KPSH.Storage
                     }
                     else
                     {
-                        var m = Walker.Measure(path, p, filter);
-                        f.Bytes = m[0]; f.Files = m[2];
-                        if (m[4] > 0) f.Note = "Some subfolders could not be read; the size may be larger.";
+                        var m = Walker.MeasureScan(path, p, filter);
+                        f.Bytes = m.Bytes; f.Files = m.Files; f.LastUsed = m.LastWrite;
+                        if (m.Denied.Count > 0) f.Note = "Some subfolders could not be read; the size may be larger.";
                     }
                     if (!f.NeedsAdmin && (f.Bytes <= 0 || f.Bytes < r.MinBytes)) continue;
                     d.Findings.Add(f);

@@ -34,6 +34,7 @@ namespace KPSH.Storage
         public long Bytes, CloudBytes, Files, Folders;
         public long DurationMs;
         public bool Cancelled;
+        public DateTime LastWrite;   // newest last-write time of anything counted (a sign of when it was last used)
         public List<FolderStat> FolderStats = new List<FolderStat>();
         public List<FileStat> BigFiles = new List<FileStat>();
         public List<ExtStat> Extensions = new List<ExtStat>();
@@ -103,7 +104,7 @@ namespace KPSH.Storage
             result = new DriveScan { Root = root };
             exts = new Dictionary<string, ExtStat>(StringComparer.OrdinalIgnoreCase);
             var top = Walk(Norm(root), 0);
-            result.Bytes = top.Bytes; result.CloudBytes = top.CloudBytes; result.Files = top.Files;
+            result.Bytes = top.Bytes; result.CloudBytes = top.CloudBytes; result.Files = top.Files; result.LastWrite = top.LastWrite;
             foreach (var e in exts.Values) result.Extensions.Add(e);
             result.Extensions.Sort((a, b) => b.Bytes.CompareTo(a.Bytes));
             result.BigFiles.Sort((a, b) => b.Bytes.CompareTo(a.Bytes));
@@ -123,9 +124,15 @@ namespace KPSH.Storage
         /// <summary>As Measure, counting only the files that pass the filter. Returns {bytes, cloud bytes, files, links found, denied folders}.</summary>
         public static long[] Measure(string folder, ScanProgress p, Func<string, DateTime, bool> filter)
         {
-            var w = new Walker(p) { MaxDepth = 0, BigFileMin = long.MaxValue, FileFilter = filter };
-            var r = w.Scan(folder);
+            var r = MeasureScan(folder, p, filter);
             return new[] { r.Bytes, r.CloudBytes, r.Files, r.Links.Count, r.Denied.Count };
+        }
+
+        /// <summary>As Measure, returning the whole result (totals, newest last-write time, links, denied folders).</summary>
+        public static DriveScan MeasureScan(string folder, ScanProgress p, Func<string, DateTime, bool> filter)
+        {
+            var w = new Walker(p) { MaxDepth = 0, BigFileMin = long.MaxValue, FileFilter = filter };
+            return w.Scan(folder);
         }
 
         static string Norm(string p)
