@@ -38,6 +38,7 @@ namespace KPSH
                 App.Modules.Add(new KeyboardModule());
                 App.Modules.Add(new LanguageModule());
                 App.Modules.Add(new DevicesModule());
+                App.Modules.Add(new StorageModule());
                 App.Modules.Add(new SogouGuardModule());
                 App.Modules.Add(new TemplateModule());
                 // ===================================================================

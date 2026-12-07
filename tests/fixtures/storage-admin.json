@@ -1,0 +1,13 @@
+{
+    "CollectedAt":  "2026-12-01T10:00:00.0000000+08:00",
+    "Prefetch":  [
+                     { "Name": "EXAMPLEAPP.EXE-1A2B3C4D.pf", "LastWrite": "2026-11-01T09:00:00.0000000+08:00" },
+                     { "Name": "EXAMPLEAPP.EXE-99887766.pf", "LastWrite": "2026-11-20T21:30:00.0000000+08:00" },
+                     { "Name": "示例.EXE-0F0F0F0F.pf", "LastWrite": "2026-10-05T08:00:00.0000000+08:00" },
+                     { "Name": "Layout.ini", "LastWrite": "2026-11-30T08:00:00.0000000+08:00" }
+                 ],
+    "Reliability":  { "DeviceId": "1", "Wear": 3, "Temperature": 38, "PowerOnHours": 41234, "ReadErrorsTotal": 0 },
+    "ShadowStorage":  "Shadow Copy Storage association\r\n   Used Shadow Copy Storage space: 4.2 GB\r\n",
+    "ComponentStore":  "Actual Size of Component Store : 9.1 GB\r\nComponent Store Cleanup Recommended : Yes\r\n",
+    "ReservedStorage":  "Reserved storage is enabled.\r\n"
+}

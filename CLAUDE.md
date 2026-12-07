@@ -6,7 +6,7 @@ Instructions for Claude Code sessions working on this repository. Read before ch
 PC Setup Helper is a Windows tray app (WinForms, C#) that sets up and controls the owner's peripherals and keeps unwanted software out.
 Developed by **Katherina X. Kexin**. Licence: GPL-3.0. The GitHub repo is **private until beta**.
 
-Modules (one file each in `src/Modules/`): Camera (tabs: Focus, Image & exposure, Features; controls in `CameraImage.cs`), Mouse, Keyboard & hotkeys (tabs: Keyboard map, Windows hotkeys, App hotkeys, Live check), Input language, Devices, Sogou guard, Template ("+ Your next module").
+Modules (one file each in `src/Modules/`): Camera (tabs: Focus, Image & exposure, Features; controls in `CameraImage.cs`), Mouse, Keyboard & hotkeys (tabs: Keyboard map, Windows hotkeys, App hotkeys, Live check), Input language, Devices (tabs: Devices, Headset), Storage (tabs: Overview, Folders & files, Programs & games, Windows space; engine in `src/Storage/`), Sogou guard, Template ("+ Your next module").
 
 ## Layout
 ```
@@ -15,6 +15,8 @@ src/Core/               AppCore (Paths, Settings, Log, Hooks, HotkeyWindow, Star
 src/UI/                 Theme + PageBuilder (Ui.cs), MainForm, KeyboardView, SubTabs
 src/Modules/            one class per sidebar page
 src/Hotkeys/            hotkey text/probe, Windows + app hotkey catalogue, the hotkey tabs and dialogs
+src/Storage/            storage scan engine: Walker (file walk), Inventory (disks, programs, games, Windows space), Scan (report)
+tests/                  console test runner and made-up fixtures; run tests\run-tests.bat (never put real scan data in fixtures)
 scripts/                PowerShell helpers the app runs
 docs/                   DEVLOG, FEASIBILITY, ROADMAP, decisions/ (ADRs)
 data/, logs/            per-PC settings and logs - gitignored, never commit
@@ -24,8 +26,8 @@ data/, logs/            per-PC settings and logs - gitignored, never commit
 - Target: Windows 10 22H2, .NET Framework 4.8. Language level **C# 5**: no string interpolation, `?.`, `nameof`, expression-bodied members or tuples.
 - On the PC: exit the running app (Settings & logs > Exit), run `build.bat`, check `build-log.txt` is empty, start `PC Setup Helper.exe`.
 - In a Linux/cloud session you can only compile-check:
-  `mcs -target:winexe -langversion:5 -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.Management.dll -recurse:'src/*.cs' -out:/tmp/check.exe`
-  (needs `mono-mcs` and `libmono-system-management4.0-cil`). Say clearly that the app was not run or tested.
+  `mcs -target:winexe -langversion:5 -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.Management.dll -r:System.Web.Extensions.dll -recurse:'src/*.cs' -out:/tmp/check.exe`
+  (needs `mono-mcs`, `libmono-system-management4.0-cil` and `libmono-system-web-extensions4.0-cil`). Say clearly that the app was not run or tested.
 - Keep `.bat` / `.ps1` files CRLF. Avoid non-ASCII text in `.ps1` files (Windows PowerShell 5.1 misreads UTF-8 without a BOM).
 
 ## Rules from the owner

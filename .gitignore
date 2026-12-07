@@ -5,3 +5,5 @@ build-log.txt
 data/
 logs/
 scripts/input-methods-backup.json
+# test build output
+tests/bin/

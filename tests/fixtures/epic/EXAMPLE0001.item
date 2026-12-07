@@ -1,0 +1,8 @@
+{
+	"FormatVersion": 0,
+	"DisplayName": "Example Racer",
+	"AppName": "ExampleRacerApp",
+	"InstallLocation": "E:\\Epic Games\\ExampleRacer",
+	"InstallSize": 41234567890,
+	"LaunchExecutable": "Racer.exe"
+}
