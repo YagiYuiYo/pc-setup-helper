@@ -14,6 +14,9 @@
 ## Amendment (2026-12-08, phase 4)
 Following the owner's rule for file moves (copy, verify, rename, never delete), a junction move keeps the original as `<name>.__old` and the script never deletes it; the run summary lists each kept original for the owner to delete once the app works. The space it frees is counted in the plan but only comes free after that. The dry run and export are phase 4; running the script from the app (one UAC prompt, progress file) and the undo script are phase 5.
 
+## Amendment (2026-12-08, phase 5)
+The owner changed the rule to "never delete a file that exists in only one copy". A junction move now deletes the `.__old` original once the copy has been verified (file count and bytes) and the link works, so the space comes free in the same run; it is never deleted while it is the only copy. Undo copies the data back from the moved place, checks it, and only then removes the moved copy.
+
 ## Phases
 1. Scanner + inventory (read only) and the test runner. 2. Classifier, rule catalogue, recommender. 3. Planner UI (gauge, drive map, action tables, presets, manual steps). 4. Script export + dry run. 5. Executor (precheck, elevated run, progress, undo). 6. README and acceptance against the fixture.
 

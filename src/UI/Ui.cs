@@ -152,6 +152,12 @@ namespace KPSH
             var b = new Button { UseMnemonic = false, Text = text, Font = Theme.Body, AutoSize = true, Padding = new Padding(10, 3, 10, 3), Margin = new Padding(0, 0, 10, 0),
                                  FlatStyle = FlatStyle.Flat, BackColor = Theme.AccentLight, ForeColor = Theme.Accent, Cursor = Cursors.Hand };
             b.FlatAppearance.BorderColor = Theme.Accent;
+            b.EnabledChanged += delegate   // a disabled button looks plainly unavailable, not just slightly different
+            {
+                b.BackColor = b.Enabled ? Theme.AccentLight : Theme.Page;
+                b.FlatAppearance.BorderColor = b.Enabled ? Theme.Accent : Theme.Muted;
+                b.Cursor = b.Enabled ? Cursors.Hand : Cursors.Default;
+            };
             b.Click += delegate { try { a(); } catch (Exception ex) { Log.Error("ui", text, ex); MessageBox.Show(ex.Message, App.Name); } };
             return b;
         }

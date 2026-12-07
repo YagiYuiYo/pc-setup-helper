@@ -4,7 +4,7 @@
 // stored as Base64 UTF-8 and decoded at run time, so Chinese folder names survive Windows PowerShell 5.1.
 // Safety, again at run time: protected folders are refused, Store app folders are checked against the installed list
 // (and skipped if it cannot be read), ownership is taken with SIDs, and moved folders keep their original as
-// "<name>.__old" - the script never deletes it.
+// "<name>.__old" until the copy is checked and the link works; a file is never deleted while it is the only copy.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,6 +15,7 @@ namespace KPSH.Storage
     public class ScriptStep
     {
         public string Title = "", Action = "", Kind = "", Body = "", Note = "", Drive = "";
+        public string Detail;   // shown after the title when the step runs; null = size and whether it can be undone
         public long Bytes;
         public bool NeedsAdmin, Reversible;
     }
@@ -158,30 +159,40 @@ namespace KPSH.Storage
             return Math.Max(0, b / 1024) + " KB";
         }
 
-        /// <summary>The whole script, ASCII with CRLF line ends.</summary>
+        /// <summary>The plan script, ASCII with CRLF line ends.</summary>
         public static string Write(ScriptPlan plan, RuleCatalog cat, PathTokens tokens, string logDir, DateTime made)
         {
-            var prot = cat.Protected.SelectMany(x => tokens.Expand(x)).ToList();
+            var head = new List<string>
+            {
+                "PC Setup Helper - storage plan made " + made.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + ". Developed by Katherina X. Kexin, GPL-3.0.",
+                "Read it before running. It asks Y/N before every step; nothing happens without your answer.",
+                "  Dry run (changes nothing, needs no administrator):  powershell -NoProfile -ExecutionPolicy Bypass -File <this file> -WhatIf",
+                "  Real run: open PowerShell as administrator, then:    powershell -NoProfile -ExecutionPolicy Bypass -File <this file>",
+                "Administrator needed: " + (plan.NeedsAdmin ? "yes" : "no") + ". Estimated space freed: " + Size(plan.Bytes) + ".",
+                "A moved folder's original is deleted only after the copy has been checked and the link works; nothing is deleted while it is the only copy."
+            };
+            return Compose(head, plan, cat.Protected.SelectMany(x => tokens.Expand(x)).ToList(), logDir, "Storage plan", "storage-journal-");
+        }
+
+        static string Compose(List<string> head, ScriptPlan plan, List<string> prot, string logDir, string planName, string journalPrefix)
+        {
             var sb = new StringBuilder();
             Action<string> L = x => sb.Append(x).Append("\r\n");
-            L("# PC Setup Helper - storage plan made " + made.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + ". Developed by Katherina X. Kexin, GPL-3.0.");
-            L("# Read it before running. It asks Y/N before every step; nothing happens without your answer.");
-            L("#   Dry run (changes nothing, needs no administrator):  powershell -NoProfile -ExecutionPolicy Bypass -File <this file> -WhatIf");
-            L("#   Real run: open PowerShell as administrator, then:    powershell -NoProfile -ExecutionPolicy Bypass -File <this file>");
-            L("# Administrator needed: " + (plan.NeedsAdmin ? "yes" : "no") + ". Estimated space freed: " + Size(plan.Bytes) + ".");
-            L("# Moved folders keep their original as '<name>.__old'; this script never deletes it. Delete it yourself once everything works.");
+            foreach (var h in head) L("# " + Ascii(h));
             L("#");
             for (int i = 0; i < plan.Steps.Count; i++)
-                L("# Step " + (i + 1) + ": " + Ascii(plan.Steps[i].Title) + " - " + Ascii(plan.Steps[i].Action) + " (" + Size(plan.Steps[i].Bytes) + (plan.Steps[i].Reversible ? "" : ", cannot be undone") + ")");
+                L("# Step " + (i + 1) + ": " + Ascii(plan.Steps[i].Title) + " - " + Ascii(plan.Steps[i].Action) + " (" + Ascii(DetailOf(plan.Steps[i])) + ")");
             foreach (var m in plan.Manual) L("# By hand: " + Ascii(m));
             L("");
             L("[CmdletBinding(SupportsShouldProcess = $true)]");
-            L("param([switch]$Yes, [string]$LogDir = " + Q(logDir) + ")");
+            L("param([switch]$Yes, [switch]$Pause, [string]$Stamp = '', [string]$LogDir = " + Q(logDir) + ")");
             L("");
             L("$Dry = [bool]$WhatIfPreference");
             L("$WhatIfPreference = $false");
             L("$Total = " + plan.Steps.Count);
             L("$NeedsAdmin = $" + (plan.NeedsAdmin ? "true" : "false"));
+            L("$PlanName = " + Q(planName));
+            L("$JournalPrefix = " + Q(journalPrefix));
             L("function U([string]$b) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b)) }");
             L("$Protected = " + Arr(prot));
             sb.Append(Library.Replace("\r\n", "\n").Replace("\n", "\r\n"));
@@ -191,7 +202,7 @@ namespace KPSH.Storage
             {
                 var st = plan.Steps[i];
                 L("");
-                L("Invoke-Step " + (i + 1) + " " + Q(st.Title + " - " + st.Action) + " " + Q("about " + Size(st.Bytes) + (st.Reversible ? "" : ", cannot be undone") + (st.Note.Length > 0 ? ". " + st.Note : "")) + " {");
+                L("Invoke-Step " + (i + 1) + " " + Q(st.Title + " - " + st.Action) + " " + Q(DetailOf(st)) + " {");
                 foreach (var line in st.Body.Replace("\r\n", "\n").Split('\n')) L("    " + line.Trim());
                 L("}");
             }
@@ -200,11 +211,89 @@ namespace KPSH.Storage
             return sb.ToString();
         }
 
+        static string DetailOf(ScriptStep st)
+        {
+            return st.Detail ?? "about " + Size(st.Bytes) + (st.Reversible ? "" : ", cannot be undone") + (st.Note.Length > 0 ? ". " + st.Note : "");
+        }
+
+        // ---------- undo: a second script built from a run's journal ----------
+
+        /// <summary>The entries of a journal file (one JSON object per line); broken lines are skipped.</summary>
+        public static List<Dictionary<string, object>> ReadJournal(string file)
+        {
+            var l = new List<Dictionary<string, object>>();
+            var js = new System.Web.Script.Serialization.JavaScriptSerializer();
+            foreach (var line in System.IO.File.ReadAllLines(file, Encoding.UTF8))
+            {
+                if (line.Trim().Length == 0) continue;
+                try { var o = js.Deserialize<Dictionary<string, object>>(line.Trim().TrimStart('﻿')); if (o != null) l.Add(o); } catch { }
+            }
+            return l;
+        }
+
+        /// <summary>Steps that put back what a run changed, newest first. What cannot be undone is listed as a note.</summary>
+        public static ScriptPlan UndoPlan(List<Dictionary<string, object>> entries, string userProfile)
+        {
+            var plan = new ScriptPlan();
+            var gone = new SortedSet<string>();
+            int toBin = 0;
+            for (int i = entries.Count - 1; i >= 0; i--)
+            {
+                var e = entries[i];
+                string kind = J.Str(e, "kind"), path = J.Str(e, "path"), source = J.Str(e, "source");
+                var st = new ScriptStep { Kind = kind, Reversible = true, NeedsAdmin = true, Detail = "undo" };
+                switch (kind)
+                {
+                    case "move-junction":
+                        st.Title = "Bring back " + source; st.Action = "copy back from " + J.Str(e, "target");
+                        st.Bytes = J.Num(e, "bytes"); st.Detail = "about " + Size(st.Bytes);
+                        st.Body = "Undo-Move -Source " + Q(source) + " -Target " + Q(J.Str(e, "target")) + " -Old " + Q(J.Str(e, "old")) + " -Apps " + Arr(J.Strings(e, "apps"));
+                        st.NeedsAdmin = !(userProfile.Length > 0 && Under(source, userProfile));
+                        break;
+                    case "hibernation":
+                        st.Title = "Hibernation"; st.Action = "back to " + J.Str(e, "before");
+                        st.Body = "Undo-Hibernation -Before " + Q(J.Str(e, "before")); break;
+                    case "pagefile":
+                        st.Title = "Page file"; st.Action = "back to the earlier settings"; st.Detail = "needs a restart";
+                        st.Body = "Undo-PageFile -Automatic:$" + (J.Bool(e, "automatic") ? "true" : "false") + " -Before " + Q(J.Str(e, "before")); break;
+                    case "search-disable":
+                        st.Title = "Windows Search"; st.Action = "back to " + J.Str(e, "before");
+                        st.Body = "Undo-SearchDisable -Before " + Q(J.Str(e, "before")); break;
+                    case "reserved-storage":
+                        st.Title = "Reserved storage"; st.Action = "turn it back on"; st.Body = "Enable-ReservedStorage"; break;
+                    case "block-file":
+                        st.Title = "Unblock " + path; st.Action = "delete the empty block file"; st.Body = "Undo-Block -Path " + Q(path);
+                        st.NeedsAdmin = !(userProfile.Length > 0 && Under(path, userProfile)); break;
+                    case "to-recycle-bin": toBin++; continue;
+                    case "search-reset": plan.Manual.Add("The search index was rebuilt; there is nothing to undo."); continue;
+                    case "delete-files": case "clear": case "recycle-empty": case "remove-folder": case "remove-old-app-version":
+                        gone.Add(kind == "recycle-empty" ? "the emptied Recycle Bin" : kind == "remove-old-app-version" ? "old Store app versions" : string.IsNullOrEmpty(path) ? kind : path); continue;
+                    case "component-cleanup": gone.Add("the component store cleanup"); continue;
+                    default: continue;   // undo entries and anything unknown
+                }
+                plan.Steps.Add(st);
+            }
+            if (toBin > 0) plan.Manual.Add(toBin + " file(s) went to the Recycle Bin: restore them from there if you need them.");
+            if (gone.Count > 0) plan.Manual.Add("Deleted files cannot be brought back: " + string.Join("; ", gone.ToArray()) + ".");
+            plan.Manual = plan.Manual.Distinct().ToList();
+            return plan;
+        }
+
+        public static string WriteUndo(ScriptPlan plan, RuleCatalog cat, PathTokens tokens, string logDir, string journalFile, DateTime made)
+        {
+            var head = new List<string>
+            {
+                "PC Setup Helper - undo of the storage run recorded in " + System.IO.Path.GetFileName(journalFile) + ", made " + made.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + ".",
+                "It asks Y/N before every step. Dry run: add -WhatIf. Moved data is copied back and checked before the moved copy is deleted."
+            };
+            return Compose(head, plan, cat.Protected.SelectMany(x => tokens.Expand(x)).ToList(), logDir, "Undo", "storage-undone-");
+        }
+
         // The run-time helpers. Plain PowerShell 5.1, ASCII only.
         const string Library = @"
 $ErrorActionPreference = 'Continue'
-$Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$Journal = Join-Path $LogDir ('storage-journal-' + $Stamp + '.jsonl')
+if (-not $Stamp) { $Stamp = Get-Date -Format 'yyyyMMdd-HHmmss' }
+$Journal = Join-Path $LogDir ($JournalPrefix + $Stamp + '.jsonl')
 $ProgressFile = Join-Path $LogDir 'storage-progress.txt'
 $script:Freed = [double]0
 $script:Failed = 0
@@ -494,7 +583,7 @@ function Disable-ReservedStorage {
     Write-Log ('  Reserved storage off (DISM code ' + $LASTEXITCODE + ')')
 }
 
-# Copy, check, rename the original to .__old, link the old place to the copy. Never deletes the original.
+# Copy, check, rename the original to .__old, link the old place to the copy, check again, then delete the original.
 function Move-WithLink([string]$Source, [string]$Target, [string[]]$Apps) {
     Assert-Safe $Source
     $si = Get-Item -LiteralPath $Source -Force -ErrorAction SilentlyContinue
@@ -508,7 +597,7 @@ function Move-WithLink([string]$Source, [string]$Target, [string[]]$Apps) {
     if ($free -lt $m.Bytes * 1.1 + 1GB) { Write-Log ('  Not enough free space on ' + [IO.Path]::GetPathRoot($Target) + '. Skipped.'); return }
     Write-Log ('  ' + $m.Files + ' files, ' + (Format-Size $m.Bytes) + ' -> ' + $Target)
     if (-not (Test-Apps $Apps)) { Write-Log '  Skipped.'; return }
-    if ($Dry) { Write-Log '  WOULD copy it, check the copy, rename the original to .__old and link the old place to the copy'; return }
+    if ($Dry) { Write-Log '  WOULD copy it, check the copy, link the old place to the copy, then delete the original'; return }
     New-Item -ItemType Directory -Path $Target -Force | Out-Null
     & robocopy.exe $Source $Target /E /COPY:DAT /DCOPY:DAT /XJ /R:1 /W:1 /NP /NFL /NDL /NJH /NJS | Out-Null
     if ($LASTEXITCODE -ge 8) { $script:Failed++; Write-Log ('  Copy failed (robocopy ' + $LASTEXITCODE + '). The original is untouched; the partial copy is in ' + $Target); return }
@@ -529,9 +618,109 @@ function Move-WithLink([string]$Source, [string]$Target, [string[]]$Apps) {
         Write-Log '  The link could not be made; the original is back in place.'
         return
     }
-    Add-Journal @{ kind = 'move-junction'; source = $Source; target = $Target; old = $old }
-    $script:OldCopies += , @($old, $m.Bytes)
-    Write-Log ('  Moved. ' + $Source + ' now points to ' + $Target + '. The original is kept as ' + $old)
+    # the original is deleted only now: the copy was checked and the link works, so it is never the only copy
+    $via = Measure-Tree $Source
+    $gone = $false
+    if ($via.Files -eq $m.Files -and $via.Bytes -eq $m.Bytes) {
+        $before = $script:Freed
+        Remove-Tree $old
+        $gone = -not (Test-Path -LiteralPath $old)
+        if (-not $gone) { $script:OldCopies += , @($old, $m.Bytes - ($script:Freed - $before)) }
+    } else { $script:OldCopies += , @($old, $m.Bytes) }
+    Add-Journal @{ kind = 'move-junction'; source = $Source; target = $Target; old = $old; oldDeleted = $gone; files = $m.Files; bytes = $m.Bytes; apps = @($Apps) }
+    if ($gone) { Write-Log ('  Moved. ' + $Source + ' now points to ' + $Target + '; the original was deleted after the copy was checked.') }
+    else { Write-Log ('  Moved. ' + $Source + ' now points to ' + $Target + '. Part of the original could not be deleted and is kept as ' + $old) }
+}
+
+# ---------- undo ----------
+
+# Puts moved data back: copy from the moved place, check, then remove the link and the moved copy.
+function Undo-Move([string]$Source, [string]$Target, [string]$Old, [string[]]$Apps) {
+    Assert-Safe $Source
+    $si = Get-Item -LiteralPath $Source -Force -ErrorAction SilentlyContinue
+    if ($null -ne $si -and -not ($si.Attributes -band [IO.FileAttributes]::ReparsePoint)) { Write-Log '  The old place is a normal folder again; nothing to do.'; return }
+    if (-not (Test-Apps $Apps)) { Write-Log '  Skipped.'; return }
+    if (Test-Path -LiteralPath $Old) {
+        if ($Dry) { Write-Log ('  WOULD remove the link and rename ' + $Old + ' back'); return }
+        if ($null -ne $si) { [IO.Directory]::Delete($Source, $false) }
+        Rename-Item -LiteralPath $Old -NewName (Split-Path $Source -Leaf)
+        Add-Journal @{ kind = 'undo-move'; source = $Source; target = $Target }
+        Write-Log ('  The original is back at ' + $Source + '. The copy at ' + $Target + ' was left in place.')
+        return
+    }
+    if (-not (Test-Path -LiteralPath $Target)) { $script:Failed++; Write-Log ('  The moved data is not at ' + $Target + '; nothing was done.'); return }
+    $m = Measure-Tree $Target
+    $free = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($Source))).AvailableFreeSpace
+    if ($free -lt $m.Bytes * 1.1 + 1GB) { $script:Failed++; Write-Log ('  Not enough free space on ' + [IO.Path]::GetPathRoot($Source) + ' to bring it back. Skipped.'); return }
+    if ($Dry) { Write-Log ('  WOULD copy ' + $m.Files + ' files (' + (Format-Size $m.Bytes) + ') back from ' + $Target + ', check them, then remove the link and the moved copy'); return }
+    $tmp = $Source + '.__back'
+    if (Test-Path -LiteralPath $tmp) { Remove-Tree $tmp }
+    New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+    & robocopy.exe $Target $tmp /E /COPY:DAT /DCOPY:DAT /XJ /R:1 /W:1 /NP /NFL /NDL /NJH /NJS | Out-Null
+    $c = Measure-Tree $tmp
+    if ($LASTEXITCODE -ge 8 -or $c.Files -ne $m.Files -or $c.Bytes -ne $m.Bytes) {
+        Remove-Tree $tmp
+        $script:Failed++; Write-Log '  The copy back did not match; the moved data and the link are untouched.'; return
+    }
+    if ($null -ne $si) { [IO.Directory]::Delete($Source, $false) }
+    Rename-Item -LiteralPath $tmp -NewName (Split-Path $Source -Leaf)
+    Remove-Tree $Target
+    Add-Journal @{ kind = 'undo-move'; source = $Source; target = $Target }
+    Write-Log ('  Back at ' + $Source + ' (' + (Format-Size $m.Bytes) + '); the moved copy was deleted after the check.')
+}
+
+function Undo-Hibernation([string]$Before) {
+    if ($Before -ne 'off' -and $Before -ne 'reduced' -and $Before -ne 'full') { Write-Log ('  The earlier setting is not known (' + $Before + '); nothing done.'); return }
+    if ($Dry) { Write-Log ('  WOULD set hibernation back to ' + $Before); return }
+    if ($Before -eq 'off') { & powercfg.exe /hibernate off }
+    else { & powercfg.exe /hibernate on; & powercfg.exe /hibernate /type $Before }
+    Add-Journal @{ kind = 'undo-hibernation'; to = $Before }
+    Write-Log ('  Hibernation: ' + $Before)
+}
+
+function Undo-PageFile([bool]$Automatic, [string]$Before) {
+    if ($Dry) { Write-Log ('  WOULD restore the page file: automatic=' + $Automatic + '; ' + $Before + '. Needs a restart.'); return }
+    foreach ($s in @(Get-CimInstance Win32_PageFileSetting -ErrorAction SilentlyContinue)) { Remove-CimInstance -InputObject $s }
+    $cs = Get-CimInstance Win32_ComputerSystem
+    if ($Automatic) { Set-CimInstance -InputObject $cs -Property @{ AutomaticManagedPagefile = $true } }
+    else {
+        foreach ($part in ($Before -split ';')) {
+            $part = $part.Trim()
+            if ($part -notmatch '^(.+\.sys) (\d+)-(\d+)$') { continue }
+            $n = New-CimInstance -ClassName Win32_PageFileSetting -Property @{ Name = $Matches[1] }
+            Set-CimInstance -InputObject $n -Property @{ InitialSize = [uint32]$Matches[2]; MaximumSize = [uint32]$Matches[3] }
+        }
+    }
+    $script:Restart = $true
+    Add-Journal @{ kind = 'undo-pagefile' }
+    Write-Log '  Page file settings restored. Takes effect after a restart.'
+}
+
+function Undo-SearchDisable([string]$Before) {
+    if ($Dry) { Write-Log ('  WOULD set Windows Search back to ' + $Before + ' and start it'); return }
+    Set-Service WSearch -StartupType $Before
+    if ($Before -ne 'Disabled') { Start-Service WSearch -ErrorAction SilentlyContinue }
+    Add-Journal @{ kind = 'undo-search-disable' }
+    Write-Log ('  Windows Search: ' + $Before)
+}
+
+function Enable-ReservedStorage {
+    if ($Dry) { Write-Log '  WOULD run: dism.exe /Online /Set-ReservedStorageState /State:Enabled'; return }
+    & dism.exe /Online /Set-ReservedStorageState /State:Enabled
+    Add-Journal @{ kind = 'undo-reserved-storage' }
+    Write-Log ('  Reserved storage on (DISM code ' + $LASTEXITCODE + ')')
+}
+
+function Undo-Block([string]$Path) {
+    Assert-Safe $Path
+    $f = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if ($null -eq $f) { Write-Log '  Already gone.'; return }
+    if ($f.Length -gt 0) { Write-Log '  The file is no longer the empty block; left alone.'; return }
+    if ($Dry) { Write-Log ('  WOULD delete the empty block file ' + $Path); return }
+    $f.Attributes = 'Normal'
+    [IO.File]::Delete($Path)
+    Add-Journal @{ kind = 'undo-block'; path = $Path }
+    Write-Log ('  Unblocked: ' + $Path)
 }
 
 function Start-Plan {
@@ -540,11 +729,13 @@ function Start-Plan {
     Start-Transcript -Path (Join-Path $LogDir ('storage-run-' + $Stamp + $(if ($Dry) { '-dry' } else { '' }) + '.log')) | Out-Null
     if ($Dry) { Write-Log 'DRY RUN: nothing is changed. Each step says what it WOULD do.' }
     elseif ($NeedsAdmin -and -not (Test-Admin)) {
-        Write-Log 'This plan needs administrator rights. Open PowerShell as administrator and run it again (or add -WhatIf for a dry run).'
+        Write-Log 'This needs administrator rights. Open PowerShell as administrator and run it again (or add -WhatIf for a dry run).'
+        try { Set-Content -LiteralPath $ProgressFile -Value 'done' -Encoding UTF8 } catch { }
         Stop-Transcript | Out-Null
+        if ($Pause) { Read-Host 'Press Enter to close this window' | Out-Null }
         exit 1
     }
-    Write-Log ('Storage plan: ' + $Total + ' steps. Log folder: ' + $LogDir)
+    Write-Log ($PlanName + ': ' + $Total + ' steps. Log folder: ' + $LogDir)
 }
 
 function Invoke-Step([int]$N, [string]$Title, [string]$Detail, [scriptblock]$Body) {
@@ -560,13 +751,14 @@ function Stop-Plan([string[]]$Manual) {
     if ($Dry) { Write-Log 'Dry run finished. Nothing was changed.' }
     else {
         Write-Log ('Done. Freed by deleting files: ' + (Format-Size $script:Freed) + '. Failed steps: ' + $script:Failed + '. Items left because they were in use: ' + $script:NotDeleted + '.')
-        foreach ($o in $script:OldCopies) { Write-Log ('Kept original: ' + $o[0] + ' (' + (Format-Size $o[1]) + '). Once the app works from its new place, delete this folder yourself to free the space.') }
+        foreach ($o in $script:OldCopies) { Write-Log ('Kept original: ' + $o[0] + ' (' + (Format-Size $o[1]) + '): some files could not be deleted. The data is safe in its new place; delete this folder once nothing uses it.') }
         if ($script:Restart) { Write-Log 'Restart Windows for the page-file change to take effect.' }
-        if (-not $Dry) { Write-Log ('Undo information: ' + $Journal) }
+        if (Test-Path -LiteralPath $Journal) { Write-Log ('Undo information: ' + $Journal) }
     }
     if ($Manual.Count -gt 0) { Write-Log ''; Write-Log 'Steps to do by hand:'; foreach ($m in $Manual) { Write-Log ('  - ' + $m) } }
     try { Set-Content -LiteralPath $ProgressFile -Value 'done' -Encoding UTF8 } catch { }
     Stop-Transcript | Out-Null
+    if ($Pause -and -not $Dry) { Write-Host ''; Read-Host 'Finished. Press Enter to close this window' | Out-Null }
 }
 ";
     }

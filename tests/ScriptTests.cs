@@ -1,5 +1,5 @@
 // Script writer: what goes into the script, and the script itself run by Windows PowerShell in a temporary folder
-// (dry run changes nothing; a real run deletes old temp files and moves a folder behind a link, keeping the original).
+// (dry run changes nothing; a real run deletes old temp files and moves a folder behind a link, deleting the original once the copy is checked; undo copies it back).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -132,7 +132,7 @@ namespace KPSH.Tests
             }
         }
 
-        public static void TestRealRunCleansAndMovesKeepingOriginal()
+        public static void TestRealRunCleansMovesAndUndoes()
         {
             string script, oldTmp, newTmp, chatFile;
             using (var t = Setup(out script, out oldTmp, out newTmp, out chatFile))
@@ -144,14 +144,29 @@ namespace KPSH.Tests
                 Assert.True(Classifier.IsLink(src), "the old place is now a link");
                 Assert.True(File.Exists(t.Sub(@"D\Moved from C\" + Chat + @"\2026\a.txt")), "the copy is at the destination");
                 Assert.Equal("1234", new FileInfo(chatFile).Length.ToString(), "files open through the link");
-                Assert.True(File.Exists(src + @".__old\2026\a.txt"), "the original is kept as .__old, never deleted");
-                Assert.True(o.Contains("Kept original"), "the summary lists the kept original");
+                Assert.True(!Directory.Exists(src + ".__old"), "the original was deleted once the copy was checked and the link worked");
+                Assert.True(o.Contains("the original was deleted after the copy was checked"), "the log says so");
                 var journal = Directory.GetFiles(t.Sub("logs"), "storage-journal-*").FirstOrDefault();
                 Assert.True(journal != null && File.ReadAllText(journal).Contains("move-junction"), "journal written for undo");
 
                 // running again does nothing harmful: the folder is already a link
                 o = RunPs(script, "-Yes");
                 Assert.True(o.Contains("Already a link"), "second run skips the move: " + o);
+
+                // undo: built from the journal; the dry run changes nothing, the real run copies the data back
+                var entries = ScriptWriter.ReadJournal(journal);
+                var undo = ScriptWriter.UndoPlan(entries, t.Sub("User"));
+                Assert.Equal(1, undo.Steps.Count, "one step to undo: the move");
+                Assert.True(undo.Manual.Any(m => m.Contains("cannot be brought back")), "deleted temp files are listed as not undoable");
+                Assert.True(!undo.NeedsAdmin, "user-level undo");
+                string us = t.Sub("undo.ps1");
+                File.WriteAllText(us, ScriptWriter.WriteUndo(undo, Catalog(), Tokens(t), t.Sub("logs"), journal, DateTime.Now), Encoding.ASCII);
+                o = RunPs(us, "-WhatIf");
+                Assert.True(o.Contains("WOULD copy 2 files") && Classifier.IsLink(src), "undo dry run changes nothing: " + o);
+                o = RunPs(us, "-Yes");
+                Assert.True(!Classifier.IsLink(src) && File.Exists(chatFile), "the data is back in its old place: " + o);
+                Assert.True(!Directory.Exists(t.Sub(@"D\Moved from C\" + Chat)), "the moved copy was deleted after the copy back was checked");
+                Assert.True(Directory.GetFiles(t.Sub("logs"), "storage-undone-*").Any(), "the undo run has its own journal");
             }
         }
     }

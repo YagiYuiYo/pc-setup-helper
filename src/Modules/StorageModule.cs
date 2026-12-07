@@ -39,10 +39,10 @@ namespace KPSH
         // Phase 3: the recommendation for this PC and the owner's plan (data\storage-plan.json)
         Advice advice;
         PlanState plan;
-        // Phase 4: the plan as a script and its last dry run
-        bool dryRunning;
-        string dryRunOutput = "";
-        DateTime dryRunAt;
+        // Phases 4 and 5: the plan as a script, its last dry run and its last real run
+        bool busy, running;
+        string dryRunOutput = "", dryRunWhat = "plan", dryRunSignature, runOutput = "", runWhat = "plan", runStamp = "";
+        DateTime dryRunAt, runAt;
 
         string RolePreset { get { return Settings.Get("storage.rolePreset", "auto"); } }
 
@@ -384,7 +384,7 @@ namespace KPSH
         {
             var p = new PageBuilder();
             p.Header("Plan", "Scan, see what Minimal, Balanced and Aggressive would free here, and a recommendation for this PC from how you use it, its drives and your free-space target. " +
-                             "Change any option yourself. This page only plans: nothing is changed. Carrying out a plan comes in a later version, and always asks you first.");
+                             "Change any option yourself. Nothing is changed until you run the plan at the bottom of this page: a dry run comes first, and the run asks you before every step.");
             if (catalog == null && catalogError.Length > 0)
             {
                 p.Note("The rule file (rules\\storage-rules.json) has a problem, so nothing is planned: " + catalogError).ForeColor = Theme.Bad;
@@ -702,9 +702,13 @@ namespace KPSH
             return sb.ToString().TrimEnd();
         }
 
-        // ---------- phase 4: the plan as a script (export and dry run; the app itself still changes nothing) ----------
+        // ---------- phases 4 and 5: the plan as a script; dry run, run with one administrator prompt, undo ----------
 
         static string ScriptFile { get { return Path.Combine(Paths.DataDir, "storage-plan.ps1"); } }
+        static string UndoFile { get { return Path.Combine(Paths.DataDir, "storage-undo.ps1"); } }
+        static string ProgressFile { get { return Path.Combine(Paths.LogDir, "storage-progress.txt"); } }
+
+        static string Signature(ScriptPlan sp) { return string.Join("|", sp.Steps.Select(x => x.Title + ">" + x.Body).ToArray()); }
 
         ScriptPlan WriteScript()
         {
@@ -722,19 +726,18 @@ namespace KPSH
             Process.Start("explorer.exe", "/select,\"" + ScriptFile + "\"");
         }
 
-        /// <summary>Runs the plan script with -WhatIf, unelevated: it measures and reports what it would do and changes nothing.</summary>
-        void StartDryRun()
+        /// <summary>Runs a script with -WhatIf, unelevated: it measures and reports what it would do and changes nothing.</summary>
+        void DryRun(string file, string what, string signature)
         {
-            if (dryRunning || rec == null || tokens == null) return;
-            WriteScript();
-            dryRunning = true; dryRunOutput = ""; dryRunAt = DateTime.Now;
+            if (busy) return;
+            busy = true; dryRunOutput = ""; dryRunWhat = what; dryRunAt = DateTime.Now;
             Raise();
             var t = new Thread(() =>
             {
                 string o;
                 try
                 {
-                    var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + ScriptFile + "\" -WhatIf")
+                    var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + file + "\" -WhatIf")
                     { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, StandardOutputEncoding = System.Text.Encoding.UTF8 };
                     using (var p = Process.Start(psi))
                     {
@@ -746,9 +749,111 @@ namespace KPSH
                     }
                 }
                 catch (Exception ex) { o = "The dry run could not start: " + ex.Message; Log.Error(Id, "dry run", ex); }
-                App.OnUi(() => { dryRunning = false; dryRunOutput = o.Replace("\r\n", "\n").Replace("\n", "\r\n").Trim(); Log.Info(Id, "dry run finished"); Raise(); });
+                App.OnUi(() =>
+                {
+                    busy = false;
+                    dryRunOutput = o.Replace("\r\n", "\n").Replace("\n", "\r\n").Trim();
+                    if (signature != null && o.Contains("Dry run finished") && !o.Contains("Errors:")) dryRunSignature = signature;
+                    Log.Info(Id, what + " dry run finished");
+                    Raise();
+                });
             }) { IsBackground = true, Name = "storage-dry-run" };
             t.Start();
+        }
+
+        void DryRunPlan()
+        {
+            if (rec == null || tokens == null) return;
+            var sp = WriteScript();
+            DryRun(ScriptFile, "plan", Signature(sp));
+        }
+
+        /// <summary>
+        /// Runs a script for real: a brief of what will happen, the owner's yes, one administrator prompt, then a PowerShell
+        /// window that asks Y/N before each step. The page follows its progress file; afterwards the drives are scanned again.
+        /// </summary>
+        void RunScript(string file, string what, ScriptPlan sp)
+        {
+            if (busy) return;
+            var irreversible = sp.Steps.Count(x => !x.Reversible);
+            // only the apps of suggestions that become steps of this plan
+            var apps = what != "plan" || rec == null ? new List<string>() : rec.Suggestions
+                .Where(s => { var a = s.Actions.FirstOrDefault(x => x.Id == ChoiceOf(s)); return a != null && a.Kind != "keep" && a.Kind != "manual" && !s.NeedsAdmin; })
+                .SelectMany(s => s.Processes)
+                .Select(x => System.Text.RegularExpressions.Regex.Replace(x, @"\.exe$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Replace("*", "").TrimEnd('-', '_', '.', ' '))
+                .Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            string brief = (what == "plan" ? "Run the storage plan now?" : "Undo the selected run now?") + "\r\n\r\n" +
+                           sp.Steps.Count + " step" + (sp.Steps.Count == 1 ? "" : "s") + (what == "plan" ? ", freeing about " + Fmt.Bytes(sp.Bytes) : "") + "." +
+                           (irreversible > 0 ? " " + irreversible + " of them cannot be undone." : "") + "\r\n\r\n" +
+                           (sp.NeedsAdmin ? "Windows asks once for administrator permission. " : "") +
+                           "A PowerShell window then asks Y/N before each step, so you can still skip any of them." +
+                           (what == "plan" && apps.Count > 0 ? "\r\n\r\nSave your work in these apps if they are open; a step that needs one closed will ask: " + string.Join(", ", apps.ToArray()) + "." : "") +
+                           "\r\n\r\nEverything is logged in the logs folder, with undo information.";
+            if (MessageBox.Show(brief, App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            runStamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            try { File.Delete(ProgressFile); } catch { }
+            var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + file + "\" -Pause -Stamp " + runStamp)
+                      { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Normal };
+            if (sp.NeedsAdmin) psi.Verb = "runas";
+            Process proc;
+            try { proc = Process.Start(psi); }
+            catch (Exception ex) { Log.Error(Id, what + " run (permission declined?)", ex); runOutput = "Not started: administrator permission was not given."; Raise(); return; }
+            busy = true; running = true; runWhat = what; runAt = DateTime.Now; runOutput = "";
+            Log.Info(Id, what + " run started (" + runStamp + ")");
+            Raise();
+            var t = new Thread(() =>
+            {
+                try { proc.WaitForExit(); } catch { }
+                App.OnUi(() =>
+                {
+                    busy = false; running = false;
+                    runOutput = ReadRunLog(runStamp);
+                    Log.Info(Id, what + " run finished");
+                    dryRunSignature = null;   // the PC changed: a new dry run is needed before the next run
+                    Raise();
+                    StartScan();              // read only: brings the figures up to date
+                });
+            }) { IsBackground = true, Name = "storage-run" };
+            t.Start();
+        }
+
+        /// <summary>The run's own lines from its transcript (PowerShell's header and footer left out).</summary>
+        static string ReadRunLog(string stamp)
+        {
+            string f = Path.Combine(Paths.LogDir, "storage-run-" + stamp + ".log");
+            if (!File.Exists(f)) return "No log was written (the run may have been cancelled before it started).";
+            var lines = File.ReadAllLines(f).Where(l => !l.StartsWith("****") && !System.Text.RegularExpressions.Regex.IsMatch(l, @"^(Windows PowerShell transcript|Start time|End time|Username|RunAs User|Configuration Name|Machine|Host Application|Process ID|PSVersion|PSEdition|PSCompatibleVersions|BuildVersion|CLRVersion|WSManStackVersion|PSRemotingProtocolVersion|SerializationVersion|Transcript started)"));
+            return string.Join("\r\n", lines.ToArray()).Trim();
+        }
+
+        void RunPlan()
+        {
+            if (rec == null || tokens == null) return;
+            var sp = WriteScript();
+            if (Signature(sp) != dryRunSignature) { MessageBox.Show("The plan changed since the last dry run. Do a dry run first, then run it.", App.Name); return; }
+            RunScript(ScriptFile, "plan", sp);
+        }
+
+        static List<string> Journals()
+        {
+            try { return Directory.GetFiles(Paths.LogDir, "storage-journal-*.jsonl").OrderByDescending(f => f).ToList(); }
+            catch { return new List<string>(); }
+        }
+
+        ScriptPlan WriteUndo(string journal)
+        {
+            string profile; tokens.Values.TryGetValue("UserProfile", out profile);
+            var up = ScriptWriter.UndoPlan(ScriptWriter.ReadJournal(journal), profile ?? "");
+            File.WriteAllText(UndoFile, ScriptWriter.WriteUndo(up, catalog, tokens, Paths.LogDir, journal, DateTime.Now), System.Text.Encoding.ASCII);
+            return up;
+        }
+
+        static string JournalName(string f)
+        {
+            DateTime d;
+            string stamp = Path.GetFileNameWithoutExtension(f).Replace("storage-journal-", "");
+            int n = 0; try { n = File.ReadAllLines(f).Count(l => l.Trim().Length > 0); } catch { }
+            return (DateTime.TryParseExact(stamp, "yyyyMMdd-HHmmss", null, System.Globalization.DateTimeStyles.None, out d) ? "Run of " + d.ToString("d MMM yyyy HH:mm") : stamp) + "  (" + n + " change" + (n == 1 ? "" : "s") + ")";
         }
 
         void ScriptSection(PageBuilder p)
@@ -757,22 +862,56 @@ namespace KPSH
             var sp = ScriptWriter.Plan(catalog, tokens, report, rec, ChoiceOf);
             var head = p.Note("The plan becomes one script with " + sp.Steps.Count + " step" + (sp.Steps.Count == 1 ? "" : "s") + ", freeing about " + Nb(sp.Bytes) + " across all drives. " +
                               (sp.NeedsAdmin ? "It needs administrator rights." : "It needs no administrator rights.") + " It asks Y/N before every step, logs everything and keeps undo information. " +
-                              "Moved folders keep their original as '<name>.__old': the script never deletes it.");
+                              "A moved folder's original is deleted only after its copy has been checked and the link works.");
             head.ForeColor = Theme.Text;
             foreach (var x in sp.Skipped) p.Note("Left out: " + x);
-            p.Buttons("Dry run (changes nothing)", (Action)StartDryRun, "Export script", (Action)ExportScript);
-            p.Note("Dry run: the script only measures and reports what it would do. Export: saves it as data\\storage-plan.ps1 so you can read it. " +
-                   "The app does not run it for real yet; to run it yourself, open PowerShell as administrator and paste:");
+            bool dryOk = dryRunSignature != null && dryRunSignature == Signature(sp);
+            var bar = p.Buttons("Dry run (changes nothing)", (Action)DryRunPlan, "Run the plan...", (Action)RunPlan, "Export script", (Action)ExportScript);
+            foreach (Control c in bar.Controls) if (c.Text == "Run the plan...") c.Enabled = dryOk && !busy && sp.Steps.Count > 0;
+            p.Note(dryOk ? "The dry run matches this plan, so it can be run. Run asks you to confirm, then Windows asks once for administrator permission, then a PowerShell window asks Y/N before each step."
+                         : "First do a dry run: it shows what each step would do and changes nothing. 'Run the plan' becomes available when the dry run matches the current plan.");
+            p.Note("Export saves the script as data\\storage-plan.ps1 so you can read it or run it yourself in PowerShell opened as administrator:");
             var cmd = new TextBox { ReadOnly = true, Font = new Font("Consolas", 10f), BackColor = Theme.Card, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 0, 0, 8),
                                     Text = "powershell -NoProfile -ExecutionPolicy Bypass -File \"" + ScriptFile + "\"" };
             p.Full(cmd);
-            if (dryRunning) { p.Live(() => "Dry run in progress (" + (int)(DateTime.Now - dryRunAt).TotalSeconds + " s)...", () => Theme.Accent); return; }
-            if (dryRunOutput.Length == 0) return;
-            var l = p.Note("Dry run of " + dryRunAt.ToString("d MMM HH:mm") + ":");
-            l.Font = Theme.Bold; l.ForeColor = Theme.Text;
-            var box = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = true, Font = new Font("Consolas", 9.5f), Height = 360,
-                                    BackColor = Theme.Card, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 0, 0, 8), Text = dryRunOutput };
-            p.Full(box);
+
+            if (running)
+                p.Live(() =>
+                {
+                    string at = ""; try { at = File.Exists(ProgressFile) ? File.ReadAllText(ProgressFile).Trim() : ""; } catch { }
+                    return (runWhat == "plan" ? "Running the plan" : "Undoing") + " (" + (int)(DateTime.Now - runAt).TotalSeconds + " s)" +
+                           (at.Length > 0 && at != "done" ? ": step " + at : at == "done" ? ": finished; close the PowerShell window." : ": answer Y/N in the PowerShell window.");
+                }, () => Theme.Accent);
+            else if (busy) p.Live(() => "Dry run in progress (" + (int)(DateTime.Now - dryRunAt).TotalSeconds + " s)...", () => Theme.Accent);
+
+            if (runOutput.Length > 0)
+            {
+                var l = p.Note("Last run (" + (runWhat == "plan" ? "plan" : "undo") + ", " + runAt.ToString("d MMM HH:mm") + "). The drives are scanned again so the figures are current:");
+                l.Font = Theme.Bold; l.ForeColor = Theme.Text;
+                p.Full(new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = true, Font = new Font("Consolas", 9.5f), Height = 300,
+                                     BackColor = Theme.Card, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 0, 0, 8), Text = runOutput });
+            }
+            if (dryRunOutput.Length > 0)
+            {
+                var l = p.Note("Dry run of the " + dryRunWhat + ", " + dryRunAt.ToString("d MMM HH:mm") + ":");
+                l.Font = Theme.Bold; l.ForeColor = Theme.Text;
+                p.Full(new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = true, Font = new Font("Consolas", 9.5f), Height = 360,
+                                     BackColor = Theme.Card, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 0, 0, 8), Text = dryRunOutput });
+            }
+
+            // undo a run from its journal
+            var journals = Journals();
+            p.Section("Undo a run");
+            if (journals.Count == 0) { p.Note("Nothing to undo yet. Each run keeps undo information in the logs folder."); return; }
+            var ubar = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 4, 0, 4) };
+            var pick = Combo(journals.Select(JournalName), 0);
+            ubar.Controls.Add(BarLabel("Run:")); ubar.Controls.Add(pick);
+            ubar.Controls.Add(PageBuilder.MakeButton("Dry run undo", () => { WriteUndo(journals[pick.SelectedIndex]); DryRun(UndoFile, "undo", null); }));
+            var ub = PageBuilder.MakeButton("Undo this run...", () => { var up = WriteUndo(journals[pick.SelectedIndex]); if (up.Steps.Count == 0) { MessageBox.Show("Nothing in this run can be undone by the app:\r\n\r\n" + string.Join("\r\n", up.Manual.ToArray()), App.Name); return; } RunScript(UndoFile, "undo", up); });
+            ub.Enabled = !busy;
+            ubar.Controls.Add(ub);
+            p.Panel.Controls.Add(ubar);
+            p.Note("Undo puts back what can be put back: moved folders are copied back and checked before the moved copy is deleted; hibernation, page file, Windows Search, reserved storage and blocked files return to their earlier settings. Deleted files cannot be brought back.");
         }
 
         Control FoldersPage()

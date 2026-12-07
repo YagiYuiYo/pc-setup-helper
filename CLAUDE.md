@@ -40,7 +40,7 @@ data/, logs/            per-PC settings and logs - gitignored, never commit
 3. **No personal data** in code, docs, commits or any outgoing message: no real names, email addresses, account names or paths that reveal them. Credit work to Katherina X. Kexin.
 4. Commit as `Katherina X. Kexin <YagiYuiYo@users.noreply.github.com>`, small focused commits, message explains why. Update `CHANGELOG.md` for user-visible changes.
 5. Drive layout on the owner's PC: C: system only, D: applications, F: everything else (repos live in `F:\GitHub`). Nothing new on C: unless it must be there.
-6. Never install, uninstall or move things on the PC without asking. The owner prefers to run scripts himself for file moves: give him a script that asks Y/N, copies, verifies, renames (never deletes) and logs.
+6. Never install, uninstall or move things on the PC without asking. The owner prefers to run scripts himself for file moves: give him a script that asks Y/N, copies, verifies and logs. Never delete a file that exists in only one copy; deleting the original is fine once the copy or transfer is done and verified.
 7. Ask before anything that sends messages, accepts terms or grants access; never do it on the owner's behalf unasked.
 8. UI text must be readable: whole words, no word split across lines, no clipped labels. Check every page you touch.
 

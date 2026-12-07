@@ -48,8 +48,13 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
   - "Carry out the plan" on the Plan tab: **Dry run** runs the script with -WhatIf, without administrator rights; it measures and lists what each step would do and changes nothing. **Export script** saves it as `data\storage-plan.ps1` and shows the command to run it yourself as administrator.
   - The script asks Y/N before every step and asks you to close apps that use the files; it logs everything to `logs\` and keeps undo information (`storage-journal-*.jsonl`).
   - Safety checks run again inside the script: protected folders are refused, old Store app versions are removed only if a newer version is installed (and nothing is touched if the installed list cannot be read), and ownership is taken with SIDs so it works on any Windows language.
-  - Moving app data: copy, check file count and size, rename the original to `<name>.__old`, link the old place to the copy, and roll back if the link fails. The original is never deleted; the script lists it for you to delete once the app works.
+  - Moving app data: copy, check file count and size, link the old place to the copy, and roll back if the link fails (phase 5 changes what happens to the original, see below).
   - The same item on several drives is now named with its drive (e.g. "Recycle Bin on D:").
+- **Storage** phase 5: run the plan from the app, and undo a run.
+  - New rule: a file is never deleted while it is the only copy. When app data moves, the original is deleted only after the copy has been checked (file count and size) and the link back works; anything that cannot be deleted is listed at the end.
+  - **Run the plan** becomes available once a dry run matches the current plan. It first shows a brief (steps, space freed, how many cannot be undone, apps to save your work in), then Windows asks once for administrator permission, then a PowerShell window asks Y/N before each step. The page shows which step is running, shows the run's log when it ends, and scans the drives again.
+  - **Undo a run**: pick a run from its journal; a dry run of the undo comes first. Moved folders are copied back, checked, and only then is the moved copy deleted; hibernation, page file, Windows Search, reserved storage and blocked files go back to their earlier settings. Deleted files cannot be brought back, and the undo says so.
+  - Disabled buttons now look plainly unavailable.
 - Permission ledger, safe cleaner (see docs/ROADMAP.md); log rotation for `logs/app.log`.
 
 ## [0.1.0] - 2026-12-07
