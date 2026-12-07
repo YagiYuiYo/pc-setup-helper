@@ -29,6 +29,7 @@ namespace KPSH
 
                 // First run: replace the older stand-alone helpers and start with Windows.
                 Startup.RemoveOldHelpers();
+                Startup.Refresh();
                 if (!Settings.GetBool("app.initialized", false)) { Startup.Enabled = true; Settings.Set("app.initialized", true); }
 
                 // ===== MODULES (order = order in the menu). Add your own here. =====

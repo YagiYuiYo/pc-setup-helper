@@ -73,7 +73,7 @@ namespace KPSH
             m["PgUp"] = new KeyMeaning("Vol+", "Page Up. With Menu held: volume up (+2 per step). (This app)", KeyKind.Remapped);
             m["PgDn"] = new KeyMeaning("Vol-", "Page Down. With Menu held: volume down (-2 per step). (This app)", KeyKind.Remapped);
             m["Ins"] = new KeyMeaning("off", "Disabled so overwrite mode cannot switch on by accident. Shift+Ins (paste) and Ctrl+Ins (copy) still work. (This app)", KeyKind.Disabled);
-            m["F12"] = new KeyMeaning("Chrome", "Kept for Chrome (developer tools). Do not reuse. (Chrome)", KeyKind.Reserved);
+            m["F12"] = new KeyMeaning("", "Kept for Chrome (developer tools). Do not reuse. (Chrome)", KeyKind.Reserved);
             m["F"] = new KeyMeaning("", "With Ctrl+Alt: camera refocus. (This app)", KeyKind.Normal);
             m["L"] = new KeyMeaning("", "With Ctrl+Alt: camera focus lock / unlock. (This app)", KeyKind.Normal);
             m["LCtrl"] = new KeyMeaning("", "Ctrl+Shift = switch English / Sogou. Tap Ctrl alone = show where the mouse pointer is (Windows).", KeyKind.Normal);
@@ -86,8 +86,7 @@ namespace KPSH
         public static List<HotkeyDef> AllHotkeys()
         {
             return new List<HotkeyDef> {
-                new HotkeyDef("Ctrl + Alt + F", "Camera: refocus (then lock)", "This app", "Image blurs briefly, sharp within ~4 s", "Ctrl", "Alt", "F"),
-                new HotkeyDef("Ctrl + Alt + L", "Camera: lock / unlock focus", "This app", "", "Ctrl", "Alt", "L"),
+                CamDef(true), CamDef(false),
                 new HotkeyDef("Scroll Lock", "Mute / unmute", "This app", "", "ScrLk"),
                 new HotkeyDef("Pause", "Play / pause media", "This app", "", "Pause"),
                 new HotkeyDef("Menu (tap)", "Next track", "This app", "", "Menu"),
@@ -112,18 +111,37 @@ namespace KPSH
             };
         }
 
+        static HotkeyDef CamDef(bool refocus)
+        {
+            var cam = App.Get<CameraModule>();
+            string keys = cam == null ? (refocus ? "Ctrl + Alt + F" : "Ctrl + Alt + L") : (refocus ? cam.RefocusKeys : cam.LockKeys);
+            uint m; Keys k; HotkeyText.TryParse(keys, out m, out k);
+            return new HotkeyDef(keys, refocus ? "Camera: refocus (then lock)" : "Camera: lock / unlock focus", "This app",
+                                 refocus ? "Image blurs briefly, sharp within ~4 s" : "", HotkeyText.LayoutParts(m, k));
+        }
+
         public override string Status { get { return Enabled ? "Remaps on: ScrLk mute, Pause play, Menu next/volume, Insert off" : "Remaps off (keys behave normally)"; } }
 
         public override Control CreatePage()
         {
+            var tabs = new SubTabs();
+            tabs.Add("Keyboard map", MapPage);
+            tabs.Add("Windows hotkeys", HotkeyPages.WindowsPage);
+            tabs.Add("App hotkeys", HotkeyPages.AppPage);
+            tabs.Add("Live check", HotkeyPages.ScanPage);
+            return tabs;
+        }
+
+        Control MapPage()
+        {
             var p = new PageBuilder();
-            p.Header(Title, Summary);
+            p.Header("Keyboard map", Summary);
             p.Toggle("Key remaps", "Scroll Lock = mute, Pause = play/pause, Menu = next track (hold + PgUp/PgDn = volume), Insert = off.", Enabled, v => Enabled = v);
 
             p.Section("Your keyboard");
             var kv = new KeyboardView(Meanings(), AllHotkeys());
             p.Full(kv);
-            p.Panel.Resize += delegate { kv.Height = Math.Max(240, Math.Min(380, (int)(kv.Width / 22.5f * 6.5f) + 6)); };
+            p.Panel.Resize += delegate { kv.Height = Math.Max(240, Math.Min(420, (int)(kv.Width / 23f * 6.5f) + 6)); };
             kv.Height = 300;
 
             var legend = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 4, 0, 6) };
@@ -135,7 +153,7 @@ namespace KPSH
             p.Panel.Controls.Add(legend);
             p.Note("Hover over a key to read what it does. The drawing reacts to your real keyboard while this page is open; several keys at once are shown together.");
 
-            p.Section("Hotkeys to remember");
+            p.Section("Your hotkeys at a glance");
             var lv = p.Table(new[] { "Keys", "What it does", "From", "Notes" }, new[] { 170, 330, 120, 300 }, 420);
             foreach (var h in AllHotkeys())
             {

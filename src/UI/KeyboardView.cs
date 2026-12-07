@@ -115,12 +115,11 @@ namespace KPSH
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            float u = Math.Min((Width - 4) / 22.5f, (Height - 4) / 6.5f);
-            float ox = (Width - 22.5f * u) / 2f, oy = 2;
+            float u = Math.Min((Width - 4) / 23f, (Height - 4) / 6.5f);
+            float ox = (Width - 23f * u) / 2f, oy = 2;
             var hints = HintedKeys();
-            using (var fLabel = new Font("Segoe UI", Math.Max(7f, u * 0.24f)))
-            using (var fNew = new Font("Segoe UI Semibold", Math.Max(7f, u * 0.22f)))
-            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            float labelPt = Math.Max(7f, u * 0.26f), newPt = Math.Max(7f, u * 0.24f);
+            using (var sf = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.None })
             {
                 foreach (var k in keys)
                 {
@@ -148,11 +147,26 @@ namespace KPSH
                         {
                             var top = new RectangleF(k.R.X, k.R.Y + 1, k.R.Width, k.R.Height * 0.45f);
                             var bottom = new RectangleF(k.R.X, k.R.Y + k.R.Height * 0.42f, k.R.Width, k.R.Height * 0.55f);
-                            g.DrawString(k.Label, fLabel, tb, top, sf);
-                            g.DrawString(m.NewLabel, fNew, tb, bottom, sf);
+                            DrawFit(g, k.Label, "Segoe UI", FontStyle.Regular, labelPt, tb, top, sf);
+                            DrawFit(g, m.NewLabel, "Segoe UI Semibold", FontStyle.Bold, newPt, tb, bottom, sf);
                         }
-                        else g.DrawString(k.Label, fLabel, tb, k.R, sf);
+                        else DrawFit(g, k.Label, "Segoe UI", FontStyle.Regular, labelPt, tb, k.R, sf);
                     }
+                }
+            }
+        }
+
+        /// <summary>Draws text on one line, shrinking the font until the whole word fits inside the key (never wraps or cuts).</summary>
+        static void DrawFit(Graphics g, string text, string family, FontStyle style, float pt, Brush brush, RectangleF r, StringFormat sf)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            float maxW = r.Width - 3, maxH = r.Height;
+            for (float size = pt; ; size -= 0.5f)
+            {
+                using (var f = new Font(family, size, style))
+                {
+                    var sz = g.MeasureString(text, f, int.MaxValue, sf);
+                    if ((sz.Width <= maxW && sz.Height <= maxH) || size <= 5.5f) { g.DrawString(text, f, brush, r, sf); return; }
                 }
             }
         }

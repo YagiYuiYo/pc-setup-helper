@@ -14,6 +14,13 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 - "&" in page names (e.g. "Keyboard & hotkeys") showed as an underline.
 - Start-with-Windows was dropped when migrating from the old app name; it is now carried over.
 
+- **Keyboard** now has second-level tabs: Keyboard map, Windows hotkeys, App hotkeys, Live check.
+  - Windows hotkeys: searchable, read-only list of Windows' own hotkeys by category (for learning).
+  - App hotkeys: hotkeys of apps found on this PC (WeChat, AMD Software, Chrome...), this app's own, and your entries; add, change, delete; clashes flagged; "Fix a clash" lets you pick which app(s) to change and, after you confirm, opens their hotkey settings with the steps.
+  - Live check: tests 300 common combinations to show which are held right now, and suggests free Ctrl + Alt combinations.
+  - The camera hotkeys can now be changed in the app.
+- Keyboard map: every key label fits on one line (font shrinks to fit), the full numpad is visible, and F12 no longer carries a "Chrome" label.
+- The start-with-Windows entry follows the app if its folder moves.
 ### Planned
 - Permission ledger, safe cleaner (see docs/ROADMAP.md); log rotation for `logs/app.log`.
 

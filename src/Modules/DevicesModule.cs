@@ -265,7 +265,7 @@ namespace KPSH
             return map;
         }
 
-        static List<string> InstalledProgramNames()
+        public static List<string> InstalledProgramNames()
         {
             var names = new List<string>();
             foreach (var root in new[] { Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine })

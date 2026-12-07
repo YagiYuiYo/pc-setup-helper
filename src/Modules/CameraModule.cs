@@ -119,12 +119,51 @@ namespace KPSH
             settle.Tick += delegate { SettleTick(); };
         }
 
+        public string RefocusKeys { get { return HotkeyText.Normalize(Settings.Get("camera.hotkeyRefocus", "Ctrl + Alt + F")) ?? "Ctrl + Alt + F"; } }
+        public string LockKeys { get { return HotkeyText.Normalize(Settings.Get("camera.hotkeyLock", "Ctrl + Alt + L")) ?? "Ctrl + Alt + L"; } }
+
+        void RegisterHotkeys()
+        {
+            uint m; Keys k;
+            if (hk == null) hk = new HotkeyWindow();
+            hkRefocus = HotkeyText.TryParse(RefocusKeys, out m, out k) ? hk.Register(m, k, Refocus) : 0;
+            hkLock = HotkeyText.TryParse(LockKeys, out m, out k) ? hk.Register(m, k, ToggleLock) : 0;
+            Log.Info(Id, "hotkeys " + RefocusKeys + " " + (hkRefocus > 0 ? "ok" : "TAKEN") + ", " + LockKeys + " " + (hkLock > 0 ? "ok" : "TAKEN"));
+        }
+
+        /// <summary>Changes one camera hotkey. Returns null on success, otherwise why it was refused (nothing changes then).</summary>
+        public string ChangeHotkey(bool refocus, string newKeys)
+        {
+            uint m; Keys k;
+            if (!HotkeyText.TryParse(newKeys, out m, out k) || k == Keys.None) return "Press a key together with Ctrl, Alt, Shift or Win.";
+            if (m == 0 || m == HotkeyText.SHIFT) return "Use Ctrl, Alt or Win with the key, so normal typing is not affected.";
+            string norm = HotkeyText.Format(m, k);
+            string sys = HotkeyCatalog.SystemUse(norm);
+            if (sys != null) return norm + " is a Windows hotkey (" + sys + ").";
+            if (norm == (refocus ? LockKeys : RefocusKeys)) return norm + " is already the other camera hotkey.";
+            if (norm != (refocus ? RefocusKeys : LockKeys) && HotkeyProbe.IsTaken(m, k)) return norm + " is already held by another program.";
+            string oldKey = refocus ? "camera.hotkeyRefocus" : "camera.hotkeyLock";
+            string old = Settings.Get(oldKey, refocus ? "Ctrl + Alt + F" : "Ctrl + Alt + L");
+            Settings.Set(oldKey, norm);
+            if (Enabled)
+            {
+                hk.Unregister(hkRefocus); hk.Unregister(hkLock);
+                RegisterHotkeys();
+                if ((refocus ? hkRefocus : hkLock) == 0)
+                {
+                    Settings.Set(oldKey, old); hk.Unregister(hkRefocus); hk.Unregister(hkLock); RegisterHotkeys();
+                    return norm + " could not be registered; the old hotkey is kept.";
+                }
+            }
+            Log.Info(Id, (refocus ? "refocus" : "lock") + " hotkey changed to " + norm);
+            App.RaiseStatusChanged();
+            return null;
+        }
+
         protected override void OnEnable()
         {
             hk = new HotkeyWindow();
-            hkRefocus = hk.Register(HotkeyWindow.CTRL | HotkeyWindow.ALT, Keys.F, Refocus);
-            hkLock = hk.Register(HotkeyWindow.CTRL | HotkeyWindow.ALT, Keys.L, ToggleLock);
-            Log.Info(Id, "hotkeys Ctrl+Alt+F " + (hkRefocus > 0 ? "ok" : "TAKEN") + ", Ctrl+Alt+L " + (hkLock > 0 ? "ok" : "TAKEN"));
+            RegisterHotkeys();
             watch.Start(); Watchdog();
         }
 
@@ -213,8 +252,8 @@ namespace KPSH
         public override System.Collections.Generic.IEnumerable<ToolStripItem> TrayItems()
         {
             return new ToolStripItem[] {
-                new ToolStripMenuItem("Camera: refocus now", null, delegate { Refocus(); }) { ShortcutKeyDisplayString = "Ctrl+Alt+F" },
-                new ToolStripMenuItem("Camera: lock / unlock focus", null, delegate { ToggleLock(); }) { ShortcutKeyDisplayString = "Ctrl+Alt+L" } };
+                new ToolStripMenuItem("Camera: refocus now", null, delegate { Refocus(); }) { ShortcutKeyDisplayString = RefocusKeys.Replace(" ", "") },
+                new ToolStripMenuItem("Camera: lock / unlock focus", null, delegate { ToggleLock(); }) { ShortcutKeyDisplayString = LockKeys.Replace(" ", "") } };
         }
 
         public override Control CreatePage()
@@ -229,12 +268,12 @@ namespace KPSH
             p.Section("Options");
             p.Toggle("Lock automatically after a refocus", "Recommended in low light: the lens stops hunting once it is sharp.", autoLock, v => { autoLock = v; Save(); });
             p.Section("How to use");
-            p.Note("Ctrl+Alt+F  -  refocus: the image blurs for a moment, then sharpens within about 4 seconds (and locks, if the option above is on).\n" +
-                   "Ctrl+Alt+L  -  lock / unlock focus where it is now.\n" +
-                   "Best moment: sit where you will be during the call, then press Ctrl+Alt+F once. A lock survives sleep and re-plugging; it is re-applied within 5 seconds.\n" +
+            p.Note(RefocusKeys + "  -  refocus: the image blurs for a moment, then sharpens within about 4 seconds (and locks, if the option above is on).\n" +
+                   LockKeys + "  -  lock / unlock focus where it is now. Change these on Keyboard > App hotkeys.\n" +
+                   "Best moment: sit where you will be during the call, then press " + RefocusKeys + " once. A lock survives sleep and re-plugging; it is re-applied within 5 seconds.\n" +
                    "The helper never holds the camera, so Zoom, Teams, QQ and the Camera app can all use it while this is running.");
-            p.Live(() => "Hotkeys: Ctrl+Alt+F " + (hkRefocus > 0 ? "ready" : (Enabled ? "taken by another app" : "off")) +
-                         "   |   Ctrl+Alt+L " + (hkLock > 0 ? "ready" : (Enabled ? "taken by another app" : "off")), null);
+            p.Live(() => "Hotkeys: " + RefocusKeys + " " + (hkRefocus > 0 ? "ready" : (Enabled ? "taken by another app" : "off")) +
+                         "   |   " + LockKeys + " " + (hkLock > 0 ? "ready" : (Enabled ? "taken by another app" : "off")), null);
             return p.Panel;
         }
     }
