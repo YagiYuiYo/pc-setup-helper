@@ -101,8 +101,8 @@ namespace KPSH.Storage
                 string m = J.Str(o, "mode");
                 if (m == "recommended" || RuleCatalog.Presets.Contains(m)) p.Mode = m;
                 double lo = o.ContainsKey("targetLowGb") ? J.Dbl(o, "targetLowGb") : p.TargetLowGb, hi = o.ContainsKey("targetHighGb") ? J.Dbl(o, "targetHighGb") : p.TargetHighGb;
-                if (lo >= 1 && lo <= 4096) p.TargetLowGb = lo;
-                p.TargetHighGb = hi >= p.TargetLowGb && hi <= 4096 ? hi : p.TargetLowGb + 5;
+                if (lo >= 0 && lo <= 65536) p.TargetLowGb = lo;
+                p.TargetHighGb = hi >= p.TargetLowGb && hi <= 65536 ? hi : p.TargetLowGb + 5;
                 var ov = J.Obj(o, "overrides");
                 if (ov != null) foreach (var kv in ov) if (kv.Value is string) p.Overrides[kv.Key] = (string)kv.Value;
             }

@@ -400,22 +400,6 @@ namespace KPSH
 
             // target and way of choosing
             var bar = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 4, 0, 4) };
-            bar.Controls.Add(BarLabel("Keep free on " + sys));
-            var sysRole = rec.Roles.FirstOrDefault(r => r.Letter.Equals(sys, StringComparison.OrdinalIgnoreCase));
-            decimal maxGb = sysRole != null && sysRole.Size > 0 ? Math.Max(5, sysRole.Size / Recommender.Gb) : 2000;
-            st.TargetLowGb = Math.Min(st.TargetLowGb, (double)maxGb); st.TargetHighGb = Math.Min(Math.Max(st.TargetLowGb, st.TargetHighGb), (double)maxGb);
-            var lo = new NoWheelNumber { Minimum = 1, Maximum = maxGb, Increment = 5, Value = (decimal)st.TargetLowGb, Width = 70, Font = Theme.Body, Margin = new Padding(0, 2, 6, 0) };
-            var hi = new NoWheelNumber { Minimum = 1, Maximum = maxGb, Increment = 5, Value = (decimal)Math.Max(st.TargetLowGb, st.TargetHighGb), Width = 70, Font = Theme.Body, Margin = new Padding(0, 2, 6, 0) };
-            bar.Controls.Add(lo); bar.Controls.Add(BarLabel("to")); bar.Controls.Add(hi); bar.Controls.Add(BarLabel("GB"));
-            EventHandler targetChanged = delegate
-            {
-                double a = (double)lo.Value, b = (double)hi.Value;
-                if (a == st.TargetLowGb && b == st.TargetHighGb) return;
-                st.TargetLowGb = a; st.TargetHighGb = Math.Max(a, b); SavePlan();
-                App.OnUi(() => { Advise(); Raise(); });
-            };
-            lo.ValueChanged += targetChanged; hi.ValueChanged += targetChanged;
-            bar.Controls.Add(new Label { Width = 20 });
             bar.Controls.Add(BarLabel("Plan:"));
             var mode = Combo(ModeNames, Math.Max(0, Array.IndexOf(ModeIds, st.Mode)));
             mode.SelectionChangeCommitted += delegate { st.Mode = ModeIds[mode.SelectedIndex]; SavePlan(); App.OnUi(Raise); };
@@ -423,6 +407,24 @@ namespace KPSH
             int own = rec.Suggestions.Count(s => st.Overrides.ContainsKey(s.Key));
             if (own > 0) bar.Controls.Add(PageBuilder.MakeButton("Undo my " + own + " change" + (own == 1 ? "" : "s"), () => { st.Overrides.Clear(); SavePlan(); App.OnUi(Raise); }));
             p.Panel.Controls.Add(bar);
+
+            // the free space to keep on the system drive: two thumbs on a scale from 0 to the drive's size
+            var sysRole = rec.Roles.FirstOrDefault(r => r.Letter.Equals(sys, StringComparison.OrdinalIgnoreCase));
+            double maxGb = sysRole != null && sysRole.Size > 0 ? Math.Max(1, Math.Floor(sysRole.Size / (double)Recommender.Gb)) : 1000;
+            var tl = p.Note("");
+            tl.Font = Theme.Bold; tl.ForeColor = Theme.Text;
+            var slider = new RangeSlider { Minimum = 0, Maximum = maxGb, Step = 1, Format = v => v.ToString("0") + " GB" };
+            slider.SetRange(Math.Min(st.TargetLowGb, maxGb), Math.Min(st.TargetHighGb, maxGb));
+            Action showTarget = () => tl.Text = "Free space to keep on " + sys + "  " + slider.Low.ToString("0") + "–" + slider.High.ToString("0") + " GB   (drag the two dots)";
+            showTarget();
+            slider.Changing += showTarget;
+            slider.Committed += () =>
+            {
+                if (slider.Low == st.TargetLowGb && slider.High == st.TargetHighGb) return;
+                st.TargetLowGb = slider.Low; st.TargetHighGb = slider.High; SavePlan();
+                App.OnUi(() => { Advise(); Raise(); });
+            };
+            p.Full(slider);
 
             // headline and capacity gauge
             Func<Suggestion, string> choice = ChoiceOf;

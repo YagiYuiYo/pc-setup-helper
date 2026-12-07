@@ -99,6 +99,136 @@ namespace KPSH
         protected override void Dispose(bool disposing) { if (disposing) tip.Dispose(); base.Dispose(disposing); }
     }
 
+    /// <summary>
+    /// A slider with two thumbs that sets a range (e.g. free space to keep, from 0 to the drive's size). Drag a thumb, or
+    /// click the track to move the nearer thumb there; arrow keys move the last-used thumb by one step, Page Up / Down by
+    /// ten. <see cref="Changing"/> fires while moving, <see cref="Committed"/> once the mouse or key is released. The mouse
+    /// wheel scrolls the page and never changes the range.
+    /// </summary>
+    public class RangeSlider : Control
+    {
+        public double Minimum, Maximum = 100, Step = 1;
+        double low, high;
+        int active;          // 0 = low thumb, 1 = high thumb
+        bool dragging, moved;
+        public event Action Changing, Committed;
+        public Func<double, string> Format = v => v.ToString("0");
+        const int Thumb = 18, Side = Thumb / 2 + 2, TrackY = 14;
+
+        public RangeSlider()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+            Height = 50; BackColor = Theme.Page; TabStop = true; Cursor = Cursors.Hand; Margin = new Padding(0, 2, 0, 6);
+        }
+
+        public double Low { get { return low; } }
+        public double High { get { return high; } }
+        public void SetRange(double lo, double hi)
+        {
+            lo = Snap(lo); hi = Snap(hi);
+            if (hi < lo) { var t = lo; lo = hi; hi = t; }
+            low = lo; high = hi; Invalidate();
+        }
+
+        double Snap(double v)
+        {
+            v = Math.Max(Minimum, Math.Min(Maximum, v));
+            return Step > 0 ? Math.Min(Maximum, Minimum + Math.Round((v - Minimum) / Step) * Step) : v;
+        }
+
+        int Left0 { get { return Side; } }
+        int Width0 { get { return Math.Max(10, Width - Side * 2); } }
+        float X(double v) { return Maximum <= Minimum ? Left0 : Left0 + (float)((v - Minimum) / (Maximum - Minimum)) * Width0; }
+        double V(int x) { return Minimum + (Maximum - Minimum) * Math.Max(0, Math.Min(1, (x - Left0) / (double)Width0)); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var b = new SolidBrush(ChartColors.Free)) using (var p = ToggleSwitch.Round(new Rectangle(Left0, TrackY - 3, Width0, 6), 3)) g.FillPath(b, p);
+            float a = X(low), z = X(high);
+            using (var b = new SolidBrush(Theme.Accent)) using (var p = ToggleSwitch.Round(new Rectangle((int)a, TrackY - 3, Math.Max(6, (int)(z - a)), 6), 3)) g.FillPath(b, p);
+            for (int i = 0; i < 2; i++)
+            {
+                float x = i == 0 ? a : z;
+                var r = new RectangleF(x - Thumb / 2f, TrackY - Thumb / 2f, Thumb, Thumb);
+                using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, r);
+                using (var pen = new Pen(Theme.Accent, Focused && i == active ? 3f : 2f)) g.DrawEllipse(pen, r);
+            }
+            // the ends of the scale, in the text colours, inside the control so they never clip
+            var lo = Format(Minimum); var hi = Format(Maximum);
+            TextRenderer.DrawText(g, lo, Theme.Small, new Point(Left0 - Side + 2, TrackY + 12), Theme.Muted, TextFormatFlags.NoPrefix);
+            var hs = TextRenderer.MeasureText(hi, Theme.Small);
+            TextRenderer.DrawText(g, hi, Theme.Small, new Point(Width - hs.Width - 2, TrackY + 12), Theme.Muted, TextFormatFlags.NoPrefix);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left) return;
+            Focus();
+            float a = X(low), z = X(high);
+            // the nearer thumb; when both sit on the same spot, the one that can move towards the click
+            if (Math.Abs(a - z) < 1) active = e.X < a ? 0 : 1;
+            else active = Math.Abs(e.X - a) <= Math.Abs(e.X - z) ? 0 : 1;
+            dragging = true; moved = false;
+            MoveTo(V(e.X));
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); if (dragging) MoveTo(V(e.X)); }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (!dragging) return;
+            dragging = false;
+            if (moved) { moved = false; Fire(Committed); }
+        }
+
+        void MoveTo(double v)
+        {
+            v = Snap(v);
+            if (active == 0) v = Math.Min(v, high); else v = Math.Max(v, low);
+            if (active == 0 ? v == low : v == high) return;
+            if (active == 0) low = v; else high = v;
+            moved = true; Invalidate(); Fire(Changing);
+        }
+
+        static void Fire(Action a) { if (a != null) a(); }
+
+        protected override bool IsInputKey(Keys k)
+        {
+            var key = k & Keys.KeyCode;
+            return key == Keys.Left || key == Keys.Right || key == Keys.Up || key == Keys.Down || base.IsInputKey(k);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            double d = 0;
+            if (e.KeyCode == Keys.Left || e.KeyCode == Keys.Down) d = -Step;
+            else if (e.KeyCode == Keys.Right || e.KeyCode == Keys.Up) d = Step;
+            else if (e.KeyCode == Keys.PageDown) d = -Step * 10;
+            else if (e.KeyCode == Keys.PageUp) d = Step * 10;
+            else return;
+            MoveTo((active == 0 ? low : high) + d);
+            e.Handled = true;
+        }
+
+        protected override void OnKeyUp(KeyEventArgs e) { base.OnKeyUp(e); if (moved) { moved = false; Fire(Committed); } }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            var h = e as HandledMouseEventArgs; if (h != null) h.Handled = true;
+            for (var p = Parent; p != null; p = p.Parent)
+            {
+                var s = p as ScrollableControl;
+                if (s != null && s.AutoScroll) { var at = s.AutoScrollPosition; s.AutoScrollPosition = new Point(-at.X, Math.Max(0, -at.Y - e.Delta)); return; }
+            }
+        }
+    }
+
     /// <summary>Colour swatches with names; items wrap as whole units, never mid-word.</summary>
     public class Legend : FlowLayoutPanel
     {
