@@ -2,6 +2,18 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2026-12-08 — Storage module, phases 3 to 6
+**Done**
+- Phase 3: a plan for this PC. Recommendation from habits (Prefetch, running apps, battery), escalation to the owner's free-space target, comparison with the presets, two-dot target slider, capacity gauge and drive map.
+- Phase 4: the plan as one ASCII PowerShell 5.1 script (Y/N per step, journal, transcript); dry run with `-WhatIf`; export.
+- Phase 5: the owner changed the rule to "never delete a file while it is the only copy"; moves now delete the original after the copy is checked and the link works. Run from the app (brief, one UAC prompt, progress file, rescan) and undo from the run journal.
+- Phase 6: `tests\AcceptanceTests.cs` runs the whole chain on a made-up PC (scan, rules, recommendation, script, dry run, real run, hand-written attack on a protected folder, undo) and checks each rule; `docs\ACCEPTANCE.md` maps every rule to its proof; README updated. 46 tests pass.
+**Found**
+- On the owner's PC the recommendation takes C: from 89.3 to about 101.7 GB free (about 14 GB across all drives); the 751 MB Recycle Bin is on D:.
+- A DataGridView that fits its height after layout left a stale scroll extent; the parent now re-lays out after the fit.
+**Open**
+- The owner's own check on the real PC (docs\ACCEPTANCE.md, "What the tests cannot cover"): a run with administrator rights, a move, and its undo.
+
 ## 2026-12-07 — Camera controls, silent Sogou log, headset research
 **Done**
 - Sogou guard: attempts recorded silently; Report button groups them by source and day.

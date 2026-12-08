@@ -27,6 +27,9 @@ Each phase ends with a review and the owner's go-ahead before the next starts.
 - **D-3 Repository:** private until beta.
 - **D-4 Platform:** Windows first.
 
+## Storage module (personal edition, 2026-12-08)
+Done in six phases (ADR-0003): scan, rules and suggestions, plan for a free-space target, script with dry run, run and undo from the app, acceptance. Rules and their proof: [ACCEPTANCE.md](ACCEPTANCE.md). Open: the owner's one-time check on the real PC.
+
 ## Requirement added 2026-12-07 (owner)
 Detect all peripherals right after installation and keep tracking plug / unplug. For each device, get its driver and official software **from the official source** and install it inside the app after the user gives permission — never send the user off to download things themselves.
 → v0.2 "Devices" module: live inventory, plug/unplug tracking, driver updates through Windows Update, official vendor apps through winget (official, signed packages), one-click install with consent.

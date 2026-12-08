@@ -1,6 +1,6 @@
 # ADR-0003: Storage Manager - scan unelevated, change through a generated script
 
-**Status:** accepted (2026-12-07) · **Context:** the owner wants a disk cleaner and storage planner for any Windows 10/11 PC: scan every drive, explain where space goes, recommend a role per drive, and carry out a chosen plan safely (moves, junctions, page file, hibernation, component store).
+**Status:** accepted (2026-12-07); all six phases done (2026-12-08), acceptance in [docs/ACCEPTANCE.md](../ACCEPTANCE.md) · **Context:** the owner wants a disk cleaner and storage planner for any Windows 10/11 PC: scan every drive, explain where space goes, recommend a role per drive, and carry out a chosen plan safely (moves, junctions, page file, hibernation, component store).
 
 ## Decision
 1. **Same stack as the app.** C# 5 / .NET Framework 4.8 / WinForms, built by `build.bat` with Windows' own `csc.exe`; no packages. Code in `src/Storage/`, page in `src/Modules/StorageModule.cs`. JSON through `System.Web.Extensions` (part of .NET Framework).

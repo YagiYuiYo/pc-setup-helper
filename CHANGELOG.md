@@ -55,6 +55,7 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
   - **Run the plan** becomes available once a dry run matches the current plan. It first shows a brief (steps, space freed, how many cannot be undone, apps to save your work in), then Windows asks once for administrator permission, then a PowerShell window asks Y/N before each step. The page shows which step is running, shows the run's log when it ends, and scans the drives again.
   - **Undo a run**: pick a run from its journal; a dry run of the undo comes first. Moved folders are copied back, checked, and only then is the moved copy deleted; hibernation, page file, Windows Search, reserved storage and blocked files go back to their earlier settings. Deleted files cannot be brought back, and the undo says so.
   - Disabled buttons now look plainly unavailable.
+- **Storage** phase 6: an end-to-end acceptance test on a made-up PC checks each storage rule (dry run changes nothing, protected folders are never touched, nothing is deleted while it is the only copy, the plan frees what it says, undo brings moved data back exactly, no network calls). `docs\ACCEPTANCE.md` lists each rule with its proof and a short check to do once on the real PC. README now covers Devices and Storage, the tests, and the files the app keeps.
 - Permission ledger, safe cleaner (see docs/ROADMAP.md); log rotation for `logs/app.log`.
 
 ## [0.1.0] - 2026-12-07

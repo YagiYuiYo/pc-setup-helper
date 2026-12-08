@@ -4,7 +4,7 @@
 
 > One calm control panel for a Windows PC: set up its peripherals, keep it clean, and make sure nothing changes without the owner's permission.
 
-**Status:** v0.1 personal edition (one PC, in daily use). Universal edition: in planning — see [docs/FEASIBILITY.md](docs/FEASIBILITY.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status:** v0.2 personal edition in progress (one PC, in daily use); the Storage module is complete through its six phases. Universal edition: in planning — see [docs/FEASIBILITY.md](docs/FEASIBILITY.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 
@@ -12,11 +12,12 @@
 
 | Area | Personal edition (v0.1, today) | Universal edition (planned) |
 |---|---|---|
-| **Peripherals** | Webcam focus helper (refocus / lock), mouse side buttons, wheel-bounce filter, key remaps, pointer settings | Detect every device at install and every plug / unplug afterwards; identify the vendor; download drivers and the vendor's official app from official sources and install them after one click of permission — the user never has to hunt for downloads |
+| **Peripherals** | Webcam focus and image controls (exposure, white balance and more, kept after re-plugging), mouse side buttons, wheel-bounce filter, key remaps, pointer settings | Detect every device at install and every plug / unplug afterwards; identify the vendor; download drivers and the vendor's official app from official sources and install them after one click of permission — the user never has to hunt for downloads |
 | **Hotkeys** | Interactive keyboard map that lights up as you press, full hotkey list, conflict check | Machine-wide hotkey inventory with owner detection and one-click conflict fixes |
 | **Input language** | English + Sogou, Ctrl+Shift switch, repair / undo | Language and IME manager |
 | **Protection** | Sogou guard: blocked install folders, install-attempt log | Permission ledger: every new program, startup entry, service, scheduled task, browser-setting change is caught, explained and reversible |
-| **Cleaning** | — | Safe, undoable cleanup (temp files, leftovers of uninstalled programs, startup clutter) |
+| **Devices** | Live inventory of USB, Bluetooth and monitors with plug / unplug tracking; driver updates through Windows Update and official vendor apps through winget, each after a click of consent; headset on/off | Same, for any PC |
+| **Storage** | Scans every drive, explains where the space goes, plans for a free-space target and carries the plan out through a script you can read, dry-run, run step by step and undo (see below) | Same, plus leftovers of uninstalled programs and startup clutter |
 
 ## Principles
 
@@ -24,6 +25,22 @@
 2. **Local only.** No account, no cloud, no telemetry unless the user opts in.
 3. **No bundles, no ads.** The opposite of the software it protects against.
 4. **Plain language.** Every switch says what it does, which hardware it touches, when to use it and what it conflicts with.
+
+## Storage: how to use it
+
+Open **Storage** in the sidebar.
+
+1. **Overview, Folders & files, Programs & games, Windows space** show what the scan found. Scanning only reads; it needs no administrator rights.
+2. **Plan:** press **Scan and plan**. The page compares Minimal, Balanced and Aggressive with a **recommendation for this PC**, based on how you use it (apps used recently keep their caches, data in use moves to a fast drive, rarely opened data to the archive drive). Drag the two dots to set how much free space you want on the system drive. Every option can be changed in the tables; your choices are kept.
+3. **Dry run** shows what each step would do and changes nothing.
+4. **Run the plan...** (offered once a dry run matches the plan) shows a short brief, asks once for administrator permission, and a PowerShell window asks Y/N before each step.
+5. **Undo a run** puts back what can be put back: moved folders, hibernation, page file, Windows Search, reserved storage.
+
+Safety rules the storage code keeps (proved by the tests, see [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)):
+- It never uninstalls software and makes no network calls.
+- Nothing is deleted without your Y, and a file is never deleted while it is the only copy: a moved folder's original goes only after the copy has been checked and the link works.
+- Other apps' runtime data (for example Claude's folders) is never touched; old Store app versions are removed only when a newer version is installed.
+- Everything is logged in `logs\`, with undo information.
 
 ## Quick start (personal edition)
 
@@ -37,13 +54,21 @@
 src/
   Program.cs            entry point and the list of modules
   Core/                 hooks, hotkeys, settings, log, module base class
-  UI/                   window, page builder, interactive keyboard
-  Modules/              one file per feature (Camera, Mouse, Keyboard, Language, SogouGuard, Template)
+  UI/                   window, page builder, charts, interactive keyboard, sub-tabs
+  Modules/              one file per sidebar page (Camera, Mouse, Keyboard, Language, Devices, Storage, SogouGuard, Template)
+  Hotkeys/              hotkey catalogue, probe, and the hotkey tabs
+  Storage/              storage engine: scan, inventory, rules, recommendation, plan, script
+rules/                  storage cleanup rules (storage-rules.json), read at run time
+tests/                  console test runner and made-up fixtures (run tests\run-tests.bat)
 scripts/                PowerShell helpers used by modules
 assets/                 icon
 docs/                   feasibility study, roadmap, decisions, development log
 build.bat               one-click build
 ```
+
+## Tests
+
+Run `tests\run-tests.bat` (optionally with part of a test name, e.g. `tests\run-tests.bat Acceptance`). It compiles the app's code with the tests and runs every `Test*` method. All test data is made up and lives in a temporary folder.
 
 ## Adding a module
 
@@ -57,6 +82,10 @@ Each module gets its own page, on/off switch, settings and log entries automatic
 | `logs/app.log` | What each module did and when (one line per event) | Rotated at 5 MB (planned) |
 | `logs/sogou-install-attempts.txt` | Every blocked or detected reinstall attempt, with time and process command line | Kept until the user deletes it |
 | `data/settings.ini` | The user's choices | — |
+| `logs/devices.log`, `logs/headset.log`, `logs/installs.log` | Device changes, headset messages, approved installs | Kept until the user deletes them |
+| `data/storage-scan.json`, `data/storage-plan.json` | The last storage scan; the free-space target and your own choices | Replaced by the next scan / change |
+| `data/storage-plan.ps1`, `data/storage-undo.ps1` | The plan and undo scripts as last written | Replaced each time |
+| `logs/storage-run-*.log`, `logs/storage-journal-*.jsonl`, `logs/storage-undone-*.jsonl` | What each storage run and undo did, step by step, and the undo information | Kept until the user deletes them |
 | *planned* `logs/ledger.jsonl` | Permission ledger: every system change detected, the user's decision, and how to undo it | Kept, exportable |
 
 ## Project documents
@@ -65,6 +94,7 @@ Each module gets its own page, on/off switch, settings and log entries automatic
 - [docs/DEVLOG.md](docs/DEVLOG.md) — dated development log
 - [docs/FEASIBILITY.md](docs/FEASIBILITY.md) — what a universal edition can and cannot do
 - [docs/ROADMAP.md](docs/ROADMAP.md) — phases and milestones
+- [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) — the storage rules and the tests that prove them
 - [docs/decisions/](docs/decisions/) — architecture decision records
 
 ## Licence
