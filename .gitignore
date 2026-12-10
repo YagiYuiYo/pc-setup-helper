@@ -5,5 +5,7 @@ build-log.txt
 data/
 logs/
 scripts/input-methods-backup.json
+# the feedback form's address: built into the app, never published
+feedback-form.txt
 # test build output
 tests/bin/

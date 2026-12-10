@@ -7,8 +7,11 @@ set "APP=PC Setup Helper.exe"
 set "SETUP=PC Setup Helper Setup.exe"
 rem Only this folder's copy matters: an installed copy elsewhere may keep running while you build.
 if exist "%APP%" ((call ) >>"%APP%") 2>nul || (echo This folder's copy of the app is running. Exit it from its tray icon first, then run build.bat again. & pause & exit /b 1)
+rem The address feedback goes to (docs\FEEDBACK-SETUP.md). Not in the repository; without it the app cannot send feedback.
+set "FORM="
+if exist feedback-form.txt (set "FORM=/resource:feedback-form.txt,feedback-form.txt") else echo No feedback-form.txt: this build will not send feedback or crash reports.
 echo Building PC Setup Helper...
-"%CSC%" /nologo /target:winexe /optimize+ /win32icon:assets\app.ico /out:"%APP%" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll /recurse:src\*.cs > build-log.txt 2>&1
+"%CSC%" /nologo /target:winexe /optimize+ /win32icon:assets\app.ico /out:"%APP%" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll /reference:Microsoft.VisualBasic.dll %FORM% /recurse:src\*.cs > build-log.txt 2>&1
 if errorlevel 1 goto failed
 echo Building the installer...
 rem The files the installer carries. Add new scripts\*.ps1 and rules\* files here (a test checks it). Never add data\, logs\ or input-methods-backup.json.

@@ -26,16 +26,36 @@ namespace KPSH
     {
         static readonly Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         static string file;
+        static bool existed;
 
         public static void Load()
         {
             file = Path.Combine(Paths.DataDir, "settings.ini");
-            if (!File.Exists(file)) return;
+            existed = File.Exists(file);
+            if (!existed) return;
             foreach (var line in File.ReadAllLines(file, Encoding.UTF8))
             {
                 int i = line.IndexOf('=');
                 if (i > 0 && !line.StartsWith("#")) values[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
             }
+        }
+
+        /// <summary>Up to 0.2 every part started switched on. Someone who already used the app keeps that; on a new PC a part
+        /// is on only if it was ticked in the installer (or is switched on later).</summary>
+        public static void KeepEarlierDefaults(IEnumerable<string> moduleIds)
+        {
+            var add = EarlierDefaults(values, existed, moduleIds);
+            foreach (var kv in add) values[kv.Key] = kv.Value;
+            if (add.Count > 0) Save();
+        }
+
+        public static Dictionary<string, string> EarlierDefaults(IDictionary<string, string> now, bool existed, IEnumerable<string> moduleIds)
+        {
+            var add = new Dictionary<string, string>();
+            if (now.ContainsKey("app.defaults")) return add;
+            add["app.defaults"] = "2";
+            if (existed) foreach (var id in moduleIds) if (!now.ContainsKey(id + ".enabled")) add[id + ".enabled"] = "1";
+            return add;
         }
 
         static void Save()
@@ -72,6 +92,18 @@ namespace KPSH
         }
 
         public static string[] Recent() { lock (recent) return recent.ToArray(); }
+
+        /// <summary>Call at start: a log over 5 MB becomes app.old.log (the one before that is replaced).</summary>
+        public static void Rotate()
+        {
+            try
+            {
+                string f = Path.Combine(Paths.LogDir, "app.log"), old = Path.Combine(Paths.LogDir, "app.old.log");
+                if (!File.Exists(f) || new FileInfo(f).Length < 5 * 1024 * 1024) return;
+                File.Delete(old); File.Move(f, old);
+            }
+            catch { }
+        }
     }
 
     // ---------------- Low-level keyboard + mouse hooks (shared by all modules) ----------------
@@ -238,36 +270,6 @@ namespace KPSH
             if (devCopy) return false;
             string target = entry.StartsWith("\"") && entry.IndexOf('"', 1) > 0 ? entry.Substring(1, entry.IndexOf('"', 1) - 1) : entry;
             return !string.Equals(target, exe, StringComparison.OrdinalIgnoreCase) && !File.Exists(target);
-        }
-
-        /// <summary>Removes the startup entries of the older stand-alone helpers this app replaces.</summary>
-        public static void RemoveOldHelpers()
-        {
-            bool hadOldApp = false;
-            using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
-            {
-                foreach (var old in new[] { "InputHelper", "SideButtonHelper", "KatherinasPCSetupHelper" })
-                    if (k.GetValue(old) != null) { k.DeleteValue(old, false); Log.Info("app", "removed old startup entry " + old); if (old == "KatherinasPCSetupHelper") hadOldApp = true; }
-            }
-            // The earlier build started with Windows: carry that choice over to the renamed app.
-            if (hadOldApp && !Enabled) { Enabled = true; Log.Info("app", "start with Windows carried over from the earlier build"); }
-            try
-            {
-                using (var s = new System.Management.ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='powershell.exe'"))
-                    foreach (System.Management.ManagementObject p in s.Get())
-                    {
-                        string cmd = Convert.ToString(p["CommandLine"]);
-                        if (cmd.IndexOf("InputHelper.ps1", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            cmd.IndexOf("UgreenFocusHelper.ps1", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            cmd.IndexOf("SideButtonHelper.ps1", StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            try { Process.GetProcessById(Convert.ToInt32(p["ProcessId"])).Kill(); Log.Info("app", "closed old helper: " + cmd); } catch { }
-                        }
-                    }
-            }
-            catch (Exception ex) { Log.Error("app", "old helper check", ex); }
-            foreach (var p in Process.GetProcessesByName("Katherinas PC Setup Helper"))
-                if (p.Id != Process.GetCurrentProcess().Id) { try { p.Kill(); Log.Info("app", "closed the earlier build (old name)"); } catch { } }
         }
     }
 }

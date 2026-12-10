@@ -13,6 +13,7 @@ namespace KPSH
         [STAThread]
         static void Main(string[] args)
         {
+            if (Array.Exists(args, a => a.Equals(AppInfo.RemoveLocksArg, StringComparison.OrdinalIgnoreCase))) { SogouGuardModule.UnlockAll(); return; }
             bool first;
             using (var mutex = new Mutex(true, "PCSetupHelper_SingleInstance", out first))
             using (var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "PCSetupHelper_Show"))
@@ -27,17 +28,16 @@ namespace KPSH
                     return;
                 }
 
-                Native.SetProcessDPIAware();
+                Native.LetWindowsScale();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Paths.Ensure(); Settings.Load();
+                Paths.Ensure(); Settings.Load(); Log.Rotate();
+                CrashReporter.Show = CrashDialog.Display; CrashReporter.Install();
                 Log.Info("app", "started (version " + App.Version + ")");
 
                 App.Ui = new Control(); App.Ui.CreateControl(); var h = App.Ui.Handle;
 
-                // Replace the older stand-alone helpers. Starting with Windows is the owner's choice (installer or Settings & logs).
-                Startup.RemoveOldHelpers();
-                Startup.Refresh();
+                Startup.Refresh();   // starting with Windows is the user's choice (installer or Settings & logs)
 
                 // ===== MODULES (order = order in the menu). Add your own here. =====
                 App.Modules.Add(new CameraModule());
@@ -51,6 +51,8 @@ namespace KPSH
                 // ===================================================================
 
                 Hooks.Start();
+                var parts = new List<string>(); foreach (var m in App.Modules) if (m.CanDisable) parts.Add(m.Id);
+                Settings.KeepEarlierDefaults(parts);
                 foreach (var m in App.Modules) m.Init();
 
                 form = new MainForm();
@@ -63,6 +65,7 @@ namespace KPSH
                 exiter.IsBackground = true; exiter.Start();
 
                 if (!Tray(args)) form.Show();
+                App.OnUi(CrashReporter.Started);
                 Application.Run();
             }
         }

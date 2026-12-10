@@ -1,4 +1,4 @@
-// Mouse: side buttons scroll the window under the cursor, a filter for the worn wheel sensor, and pointer settings.
+// Mouse: side buttons scroll the window under the cursor, a filter for a worn wheel sensor, and pointer settings.
 using System;
 using System.Drawing;
 using System.Windows.Forms;
@@ -9,7 +9,7 @@ namespace KPSH
     {
         public override string Id { get { return "mouse"; } }
         public override string Title { get { return "Mouse"; } }
-        public override string Summary { get { return "Delux vertical mouse: side buttons page through the window under the cursor, and the wheel filter removes the stray back-and-forth jumps."; } }
+        public override string Summary { get { return "Side buttons page through the window under the cursor, and the wheel filter removes stray back-and-forth jumps."; } }
         public override string Glyph { get { return ""; } }
 
         const byte VK_PRIOR = 0x21, VK_NEXT = 0x22;
@@ -41,7 +41,8 @@ namespace KPSH
             if (msg == Native.WM_XBUTTONDOWN)
             {
                 if (ForegroundIsFullscreen()) { xSwallowed[xb] = false; return false; }   // games keep normal Back/Forward
-                xSwallowed[xb] = true; var pt = d.pt;
+                xSwallowed[xb] = true;
+                Native.POINT pt; Native.GetCursorPos(out pt);   // not d.pt: that one ignores display scaling
                 App.OnUi(() => SidePress(xb, pt));
                 return true;
             }
@@ -141,20 +142,20 @@ namespace KPSH
                      side, v => { side = v; Settings.Set("mouse.sideButtons", v); });
             p.Toggle("Bring that window to the front first", "On: the window you point at becomes active, exactly like clicking it. Off: only the active window scrolls.",
                      activate, v => { activate = v; Settings.Set("mouse.bringToFront", v); });
-            p.Note("Requirement: in the Delux mouse app, buttons 4 and 5 stay on 'Default' (Backward / Forward). This app turns those into Page Down / Page Up.");
+            p.Note("If your mouse has its own app, leave buttons 4 and 5 on their default there (Back / Forward). This app turns those into Page Down / Page Up.");
 
             p.Section("Wheel filter");
-            p.Toggle("Remove stray reverse ticks", "Your wheel sensor sometimes sends one tick the wrong way during fast scrolling (measured: 31 of 194 ticks). This drops those ticks.",
+            p.Toggle("Remove stray reverse ticks", "A worn wheel sensor sometimes sends one tick the wrong way during fast scrolling. This drops those ticks.",
                      wheelFilter, v => { wheelFilter = v; Settings.Set("mouse.wheelFilter", v); });
             var row = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 2, 0, 6) };
             row.Controls.Add(new Label { UseMnemonic = false, Text = "Ignore a reverse tick that comes within", Font = Theme.Body, AutoSize = true, Margin = new Padding(0, 6, 6, 0) });
             var num = new NumericUpDown { Minimum = 30, Maximum = 200, Increment = 10, Value = Math.Max(30, Math.Min(200, wheelMs)), Width = 70, Font = Theme.Body };
             num.ValueChanged += delegate { wheelMs = (int)num.Value; Settings.Set("mouse.wheelFilterMs", wheelMs); };
             row.Controls.Add(num);
-            row.Controls.Add(new Label { UseMnemonic = false, Text = "ms of the last tick (default 80; the stray ticks arrive 2-52 ms after a normal one).", Font = Theme.Body, AutoSize = true, Margin = new Padding(6, 6, 0, 0) });
+            row.Controls.Add(new Label { UseMnemonic = false, Text = "ms of the last tick (default 80).", Font = Theme.Body, AutoSize = true, Margin = new Padding(6, 6, 0, 0) });
             p.Panel.Controls.Add(row);
             p.Live(() => "Stray ticks blocked since start: " + blocked, null);
-            p.Note("This is a hardware wear issue (dust or wear in the wheel's sensor). The filter hides it completely; cleaning the wheel with compressed air may also reduce it.");
+            p.Note("Stray ticks come from dust or wear in the wheel's sensor. The filter hides them; cleaning the wheel with compressed air may also reduce it.");
 
             p.Section("Windows pointer settings");
             p.Live(PointerSummary, null);

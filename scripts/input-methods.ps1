@@ -1,5 +1,5 @@
-﻿# Input methods: keep English (Australia) + Sogou Pinyin; remove Microsoft Pinyin and Spanish.
-# Ctrl+Shift switches between English and Sogou (language hotkey); Alt+Shift freed.
+﻿# Input methods: make Sogou Pinyin the only Chinese input method (removes Microsoft Pinyin); other languages stay.
+# Ctrl+Shift switches languages (language hotkey); Alt+Shift freed.
 # Writes input-methods-result.txt; backup in input-methods-backup.json; run with -Undo to restore.
 param([switch]$Undo)
 $out = Join-Path $PSScriptRoot 'input-methods-result.txt'
@@ -50,7 +50,6 @@ if ($sg.Count -lt 1) { "ABORT: Sogou not identified in the Chinese language - no
 foreach ($t in $ms) { [void]$zh.InputMethodTips.Remove($t) }
 $en = $list | ? { $_.LanguageTag -eq 'en-AU' }
 if ($en -and $en.InputMethodTips.Count -eq 0) { $en.InputMethodTips.Add('0C09:00000409') }   # US keyboard under English (Australia)
-foreach ($l in @($list | ? { $_.LanguageTag -like 'es-*' })) { [void]$list.Remove($l) }
 Set-WinUserLanguageList $list -Force
 Set-ItemProperty 'HKCU:\Keyboard Layout\Toggle' -Name 'Hotkey' -Value '2'
 Set-ItemProperty 'HKCU:\Keyboard Layout\Toggle' -Name 'Language Hotkey' -Value '2'

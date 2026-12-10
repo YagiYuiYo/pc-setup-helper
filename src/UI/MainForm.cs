@@ -18,7 +18,8 @@ namespace KPSH
         public MainForm()
         {
             Text = App.Title; Font = Theme.Body; BackColor = Theme.Page;
-            Size = new Size(1240, 820); MinimumSize = new Size(1000, 660); StartPosition = FormStartPosition.CenterScreen;
+            var room = Screen.PrimaryScreen.WorkingArea;   // small laptop screens
+            Size = new Size(Math.Min(1240, room.Width), Math.Min(820, room.Height)); MinimumSize = new Size(Math.Min(1000, room.Width), Math.Min(660, room.Height)); StartPosition = FormStartPosition.CenterScreen;
             Icon = AppIcon.Make(Theme.Accent);
 
             nav.Dock = DockStyle.Left; nav.Width = 236; nav.BackColor = Theme.Sidebar; nav.Padding = new Padding(10, 0, 10, 10);
@@ -27,7 +28,7 @@ namespace KPSH
 
             var title = new Label { UseMnemonic = false, Text = "PC Setup Helper", Font = new Font("Segoe UI Semibold", 15f), ForeColor = Theme.Accent,
                                     Dock = DockStyle.Top, Height = 58, Padding = new Padding(8, 20, 0, 0) };
-            var by = new Label { UseMnemonic = false, Text = Paths.IsDevCopy ? "Development copy" : "by " + App.Developer, Font = Theme.Small, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 30, Padding = new Padding(10, 0, 0, 8) };
+            var by = new Label { UseMnemonic = false, Text = Paths.IsDevCopy ? "Development copy" : "", Font = Theme.Small, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = Paths.IsDevCopy ? 30 : 12, Padding = new Padding(10, 0, 0, 8) };
             var list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
             nav.Controls.Add(list); nav.Controls.Add(by); nav.Controls.Add(title);
 
@@ -106,7 +107,15 @@ namespace KPSH
         }
 
         // ---------- Settings & logs ----------
-        Control SettingsPage()
+        static Control SettingsPage()
+        {
+            var tabs = new SubTabs();
+            tabs.Add("Settings & logs", SettingsTab);
+            tabs.Add("About", AboutPage.Create);
+            return tabs;
+        }
+
+        static Control SettingsTab()
         {
             var p = new PageBuilder();
             p.Header("Settings & logs", "How the app starts, where its files are, and what it has been doing.");
@@ -124,7 +133,6 @@ namespace KPSH
             box.Lines = Log.Recent();
             Log.LineAdded += line => App.OnUi(() => { if (!box.IsDisposed) box.AppendText("\r\n" + line); });
             p.Full(box);
-            p.Live(() => App.Name + "  version " + App.Version + "   |   developed by " + App.Developer + "   |   GPL-3.0   |   " + Paths.AppDir, () => Theme.Muted);
             return p.Panel;
         }
 

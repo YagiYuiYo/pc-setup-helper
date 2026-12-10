@@ -65,13 +65,15 @@ namespace KPSH
             }
         }
 
+        protected override bool DefaultEnabled { get { return true; } }   // it only looks
+
         // ---------- state ----------
         List<DeviceInfo> devices = new List<DeviceInfo>();
         readonly List<string> events = new List<string>();
         readonly List<object[]> driverUpdates = new List<object[]>();   // {UpdateID, Title}
         ManagementEventWatcher watcher;
         System.Windows.Forms.Timer debounce;
-        bool track, suggest, scanning, firstScan = true;
+        bool track, suggest, scanning, scanFailed, firstScan = true;
         string driverStatus = "Not checked yet.";
         public event Action Changed;
         string DeviceLog { get { return Path.Combine(Paths.LogDir, "devices.log"); } }
@@ -115,8 +117,16 @@ namespace KPSH
             var t = new Thread(() =>
             {
                 List<DeviceInfo> found = null;
-                try { found = Inventory(); } catch (Exception ex) { Log.Error(Id, "scan", ex); }
-                App.OnUi(() => { scanning = false; if (found != null) Apply(found); });
+                for (int attempt = 1; attempt <= 3 && found == null; attempt++)   // Windows cancels the query when the PC goes to sleep or wakes
+                {
+                    try { found = Inventory(); }
+                    catch (Exception ex) { Log.Error(Id, "scan (attempt " + attempt + " of 3)", ex); if (attempt < 3) Thread.Sleep(3000); }
+                }
+                App.OnUi(() =>
+                {
+                    scanning = false; scanFailed = found == null;
+                    if (found != null) Apply(found); else App.RaiseStatusChanged();
+                });
             });
             t.IsBackground = true; t.Start();
         }
@@ -308,21 +318,24 @@ namespace KPSH
             var t = new Thread(() =>
             {
                 string result;
-                if (!WingetAvailable()) result = "winget is not available on this PC (install 'App Installer' from the Microsoft Store first).";
-                else
-                {
-                    var psi = new ProcessStartInfo("winget", "install --id " + a.WingetId + " --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity")
-                              { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-                    using (var p = Process.Start(psi))
-                    {
-                        string output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd(); p.WaitForExit();
-                        try { File.AppendAllText(Path.Combine(Paths.LogDir, "installs.log"), DateTime.Now.ToString("s") + "  " + a.WingetId + "  exit " + p.ExitCode + "\r\n" + output + "\r\n", Encoding.UTF8); } catch { }
-                        result = p.ExitCode == 0 ? a.Name + " installed." : a.Name + " was not installed (code " + p.ExitCode + "). Details: logs\\installs.log";
-                    }
-                }
+                try { result = WingetInstall(a); }
+                catch (Exception ex) { Log.Error(Id, "install " + a.Name, ex); result = a.Name + " was not installed: " + ex.Message; }
                 App.OnUi(() => { status.Text = result; status.ForeColor = result.EndsWith("installed.") ? Theme.Good : Theme.Bad; Log.Info(Id, result); App.Notify(result); Scan(); });
             });
             t.IsBackground = true; t.Start();
+        }
+
+        static string WingetInstall(CatalogApp a)
+        {
+            if (!WingetAvailable()) return "winget is not available on this PC (install 'App Installer' from the Microsoft Store first).";
+            var psi = new ProcessStartInfo("winget", "install --id " + a.WingetId + " --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity")
+                      { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true };
+            using (var p = Process.Start(psi))
+            {
+                string output = p.StandardOutput.ReadToEnd(); p.WaitForExit();
+                try { File.AppendAllText(Path.Combine(Paths.LogDir, "installs.log"), DateTime.Now.ToString("s") + "  " + a.WingetId + "  exit " + p.ExitCode + "\r\n" + output + "\r\n", Encoding.UTF8); } catch { }
+                return p.ExitCode == 0 ? a.Name + " installed." : a.Name + " was not installed (code " + p.ExitCode + "). Details: logs\\installs.log";
+            }
         }
 
         // ---------- drivers (Windows Update) ----------
@@ -377,6 +390,7 @@ namespace KPSH
             get
             {
                 if (!Enabled) return "Off";
+                if (firstScan) return scanFailed ? "The scan failed. Press Scan again on the Devices page." : "Looking for devices...";
                 int problems = devices.Count(d => d.Problem), apps = devices.Count(d => d.App != null && !d.AppInstalled);
                 return devices.Count + " devices" + (problems > 0 ? ", " + problems + " with a problem" : ", all working") + (apps > 0 ? ", " + apps + " official app(s) available" : "") + (track ? ", watching plug/unplug" : "");
             }
@@ -446,7 +460,7 @@ namespace KPSH
             p.Toggle("Offer official apps for new devices", "When a device with an official app is connected, the notice says so. Nothing is installed without your yes.", suggest, v => { suggest = v; Settings.Set("devices.suggestApps", v); });
 
             p.Section("Connected devices");
-            var lv = p.Table(new[] { "Device", "Type", "Vendor", "Status", "Driver", "Official app" }, new[] { 250, 140, 160, 110, 200, 200 }, 320);
+            var lv = p.Table(new[] { "Device", "Type", "Vendor", "Status", "Driver", "Official app" }, new[] { 200, 140, 150, 80, 175, 170 }, 320, 0);
             lv.MultiSelect = false;
             var action = new Label { UseMnemonic = false, Font = Theme.Bold, AutoSize = true, Margin = new Padding(0, 2, 0, 6) };
             Action fill = () =>

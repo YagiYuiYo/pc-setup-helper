@@ -17,7 +17,8 @@ namespace KPSH
         public virtual string Glyph { get { return ""; } }
         /// <summary>False for information pages that have nothing to switch off.</summary>
         public virtual bool CanDisable { get { return true; } }
-        protected virtual bool DefaultEnabled { get { return true; } }
+        /// <summary>Whether a new PC starts with this on. Only for parts that change nothing by themselves.</summary>
+        protected virtual bool DefaultEnabled { get { return false; } }
 
         bool enabled;
         public bool Enabled

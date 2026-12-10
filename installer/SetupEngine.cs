@@ -16,6 +16,8 @@ namespace KPSH.Setup
     {
         public string Folder = "";
         public bool Desktop = true, StartMenu = true, StartWithWindows;
+        /// <summary>First install only: which parts start switched on (module id -> on). Null: not asked.</summary>
+        public Dictionary<string, bool> Features;
     }
 
     public class SetupEngine
@@ -101,6 +103,10 @@ namespace KPSH.Setup
                    && (File.Exists(Path.Combine(folder, @"data\settings.ini")) || Directory.Exists(Path.Combine(folder, "logs")));
         }
 
+        static string SettingsFile(string folder) { return Path.Combine(folder, @"data\settings.ini"); }
+        /// <summary>True when the app has not been used from this folder, so the user should choose what starts switched on.</summary>
+        public static bool IsFirstInstall(string folder) { return !File.Exists(SettingsFile(folder)); }
+
         // ---------- install or update ----------
 
         /// <summary>payload: relative path -> contents. setupExe becomes the uninstaller. Settings and logs are never touched.</summary>
@@ -137,6 +143,12 @@ namespace KPSH.Setup
             var list = payload.Keys.Concat(new[] { UninstallName, ListName }).ToList();
             foreach (var gone in before.Where(x => !list.Contains(x, StringComparer.OrdinalIgnoreCase))) try { File.Delete(Inside(folder, gone)); } catch { }
             File.WriteAllLines(Path.Combine(folder, ListName), list.ToArray(), Encoding.UTF8);
+
+            if (o.Features != null && IsFirstInstall(folder))
+            {
+                Directory.CreateDirectory(Path.Combine(folder, "data"));
+                File.WriteAllLines(SettingsFile(folder), new[] { "app.defaults=2" }.Concat(o.Features.Select(f => f.Key + ".enabled=" + (f.Value ? "1" : "0"))).ToArray(), Encoding.UTF8);
+            }
 
             string target = Path.Combine(folder, ExeName);
             SetLink(DesktopLink, o.Desktop, target, oldFolder);

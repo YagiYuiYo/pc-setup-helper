@@ -148,6 +148,7 @@ namespace KPSH.Setup
         readonly bool update;
         readonly TextBox folder = new TextBox();
         readonly CheckBox desktop, menu, startup, launch;
+        readonly Dictionary<string, CheckBox> features = new Dictionary<string, CheckBox>();
 
         public InstallForm()
         {
@@ -158,6 +159,7 @@ namespace KPSH.Setup
             menu = Tick("Create a Start menu shortcut", o.StartMenu);
             startup = Tick("Start with Windows", o.StartWithWindows);
             launch = Tick("Start " + AppInfo.Name + " now", true);
+            foreach (var f in AppInfo.Features) { features[f[0]] = Tick(f[1], f[0] == "devices"); features[f[0]].Margin = new Padding(2, 6, 0, 0); features[f[0]].Font = new Font("Segoe UI Semibold", 10f); }
             FolderPage(null);
         }
 
@@ -192,8 +194,24 @@ namespace KPSH.Setup
             {
                 o.Folder = folder.Text.Trim();
                 string p = SetupEngine.FolderProblem(o.Folder);
-                if (p != null) FolderPage(p); else OptionsPage();
+                if (p != null) FolderPage(p); else if (SetupEngine.IsFirstInstall(o.Folder)) FeaturesPage(); else OptionsPage();
             });
+            End();
+        }
+
+        void FeaturesPage()
+        {
+            Begin("What should be switched on?");
+            Say("Tick the parts you want to use. You can switch each one on or off later in the app.");
+            foreach (var f in AppInfo.Features)
+            {
+                Body.Controls.Add(features[f[0]]);
+                var l = Say(f[2], Muted); l.Margin = new Padding(W(20), 0, 0, 4); l.MaximumSize = new Size(W(ContentWidth - 24), 0);
+            }
+            Say("Storage and Input language are always there. They change nothing until you ask.", Muted).Margin = new Padding(0, 10, 0, 0);
+            Push("Cancel", false, Close);
+            Push("Next", true, OptionsPage);
+            Push("Back", false, () => FolderPage(null));
             End();
         }
 
@@ -207,13 +225,14 @@ namespace KPSH.Setup
             Say("Folder: " + o.Folder);
             Push("Cancel", false, Close);
             Push(update ? "Update" : "Install", true, Install);
-            Push("Back", false, () => FolderPage(null));
+            Push("Back", false, () => { if (SetupEngine.IsFirstInstall(o.Folder)) FeaturesPage(); else FolderPage(null); });
             End();
         }
 
         void Install()
         {
             o.Desktop = desktop.Checked; o.StartMenu = menu.Checked; o.StartWithWindows = startup.Checked;
+            o.Features = SetupEngine.IsFirstInstall(o.Folder) ? features.ToDictionary(f => f.Key, f => f.Value.Checked) : null;
             if (!SetupProgram.CloseApp(this, null)) return;
             try { UseWaitCursor = true; engine.Install(o, SetupProgram.Payload(), Application.ExecutablePath); }
             catch (Exception ex) { MessageBox.Show(this, "The installation did not finish:\r\n\r\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
@@ -260,6 +279,12 @@ namespace KPSH.Setup
         {
             if (!SetupProgram.CloseApp(this, folder)) return;
             List<string> left;
+            try
+            {
+                var p = Process.Start(new ProcessStartInfo(Path.Combine(folder, SetupEngine.ExeName), AppInfo.RemoveLocksArg) { UseShellExecute = false });   // the Sogou guard's locked folders
+                p.WaitForExit(60000);
+            }
+            catch { }
             try { UseWaitCursor = true; left = new SetupEngine().Uninstall(folder, settings.Checked); }
             catch (Exception ex) { MessageBox.Show(this, "The app could not be removed:\r\n\r\n" + ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
             finally { UseWaitCursor = false; }

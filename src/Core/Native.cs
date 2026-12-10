@@ -46,7 +46,11 @@ namespace KPSH
         [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
         [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
         [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-        [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+        [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+        /// <summary>The pages are laid out for 100 % display scaling. On other settings Windows enlarges the whole window, with sharp
+        /// text where it can (Windows 10 1809 and later), instead of the text alone growing out of its place.</summary>
+        public static void LetWindowsScale() { try { SetProcessDpiAwarenessContext(new IntPtr(-5)); } catch (EntryPointNotFoundException) { } }
+        [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
         [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
 
         [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint u, int[] p, uint f);

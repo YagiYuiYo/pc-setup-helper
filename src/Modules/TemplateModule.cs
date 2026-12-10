@@ -43,6 +43,10 @@ namespace KPSH
             p.Section("Try it");
             var l = p.Live(() => "Demo button pressed " + clicks + " times", null);
             p.Buttons("Demo button", (Action)(() => { clicks++; Log.Info(Id, "demo click " + clicks); }));
+            p.Section("Test the crash reports");
+            p.Note("The first button causes an error the app survives. The second one closes the app; the report appears at the next start.");
+            p.Buttons("Cause an error", (Action)(() => App.OnUi(() => { throw new InvalidOperationException("Test error. File C:\\Users\\someone\\example.txt"); })),
+                      "Crash the app", (Action)(() => new System.Threading.Thread(() => { throw new InvalidOperationException("Test crash"); }).Start()));
             return p.Panel;
         }
     }

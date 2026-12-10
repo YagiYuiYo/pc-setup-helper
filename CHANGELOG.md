@@ -4,6 +4,26 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 
 ## [Unreleased] - 0.2.0
 ### Added
+- **About** page (Settings & logs > About): developer, licence, privacy, other companies' names, feedback and crash reports. The developer's name moved there from the sidebar.
+- **Send feedback** from the About page. Contact details are optional.
+- **Crash reports:** if something goes wrong, a window shows the exact report and asks before sending it; "Always send" is a tick box and a switch on the About page. File paths, the Windows user name and the PC's name are taken out. Reports are also kept in `logs\crashes.log`.
+- The installer asks which parts should be switched on. On a new PC only Devices, which just looks, is ticked; if you already use the app, nothing changes.
+- The activity log starts afresh when it passes 5 MB (the earlier one is kept as `app.old.log`).
+### Changed
+- **Sogou guard never deletes files by itself any more.** Folders that already hold an add-on are left alone until you press "Clear and lock...", which asks first and uses the Recycle Bin. New "Remove all locks" button; uninstalling the app removes the locks too.
+- **Input language** asks before it changes anything, says exactly what will change, and no longer removes Spanish.
+- Texts no longer describe one particular PC, mouse or webcam.
+- The app no longer looks for and closes the stand-alone helper scripts it replaced.
+### Fixed
+- With Windows display scaling above 100 % (most laptops), text would not have fitted its place; Windows now scales the whole window. The window also fits small screens.
+- The buttons in the hotkey dialogs sat on the window's edge, and Escape did not close them.
+- The device scan gave up if the PC went to sleep during it; it now tries again, and the Overview says when it is still looking or has failed.
+- The "Official app" column on the Devices page and the last columns on App hotkeys were cut off.
+- An error while starting winget could close the app.
+- Pages could be scrolled past their end into an empty area.
+- The camera page said "Camera not found" when the camera helper was only switched off.
+
+### Added earlier
 - **Devices** module: full peripheral inventory at start-up (USB, Bluetooth, monitors) with vendor, driver and status; live plug / unplug tracking with notices and `logs\devices.log`.
 - Driver updates from Windows Update (check in-app; install after the user approves, with Windows' administrator prompt). Script: `scripts\install-driver-updates.ps1`.
 - Official vendor apps (Logitech, Razer, Corsair, SteelSeries, ASUS, Elgato, Jabra) installed through winget from the publisher's official package after one click of consent. Log: `logs\installs.log`.

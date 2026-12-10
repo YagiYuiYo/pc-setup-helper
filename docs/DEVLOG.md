@@ -2,6 +2,20 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2026-12-10 — About page, feedback, crash reports, check before going public
+**Done**
+- About tab under Settings & logs: developer, licence, privacy, trademarks, feedback, crash reports. The name left the sidebar.
+- Feedback and crash reports go to a Google Form whose address is built in from `feedback-form.txt` (gitignored). GitHub issues were considered: posting them from the app needs either the user's own account or a key inside the app that anyone could take out.
+- Installer asks which parts start switched on. Earlier users keep everything on (`app.defaults` marks who was asked).
+**Found**
+- On a new PC the Sogou guard would have deleted the contents of eight folders at first start. It now deletes nothing unless asked, and then uses the Recycle Bin.
+- The device scan failed with "Call cancelled" around sleep and was not tried again; it now tries three times.
+- A crash report blanked out the word "Windows" when the Windows account has that name: names are now taken out of error messages only.
+- A FlowLayoutPanel got the scroll height wrong after texts re-wrapped (too long, then too short). `PageBuilder.FitScrolling` now sets it from the last control.
+- The app asked for no display scaling, so at 125 % and more the text would have outgrown its place. It now uses Windows' GDI scaling.
+**Open**
+- Not tried: a screen scaled above 100 %, a real Google Form, a trial install with the new tick-box page (the page was only drawn and looked at).
+
 ## 2026-12-10 — Installer, separate installed and development copies
 **Done**
 - `installer\`: per-user setup (folder, tick boxes for desktop and Start menu shortcuts and start with Windows, finish), update in place, uninstaller, entry in Windows' installed apps. Built by `build.bat` with the same `csc.exe`; the app's files are resources inside it. The app exits cleanly on a named event the installer sets.

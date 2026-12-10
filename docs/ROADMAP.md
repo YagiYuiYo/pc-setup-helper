@@ -24,7 +24,7 @@ Each phase ends with a review and the owner's go-ahead before the next starts.
 ## Decisions (2026-12-07)
 - **D-1 Licence:** GPL-3.0 (open source; derivatives must stay open).
 - **D-2 Name:** PC Setup Helper — developed by Katherina X. Kexin.
-- **D-3 Repository:** private until beta.
+- **D-3 Repository:** private until beta; preparing to go public (2026-12-10).
 - **D-4 Platform:** Windows first.
 
 ## Storage module (personal edition, 2026-12-08)

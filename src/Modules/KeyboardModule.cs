@@ -1,4 +1,4 @@
-// Keyboard: key remaps for the Cherry keyboard (no media keys) + the interactive map and hotkey list.
+// Keyboard: key remaps for keyboards without media keys + the interactive map and hotkey list.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -76,7 +76,7 @@ namespace KPSH
             m["F12"] = new KeyMeaning("", "Kept for Chrome (developer tools). Do not reuse. (Chrome)", KeyKind.Reserved);
             m["F"] = new KeyMeaning("", "With Ctrl+Alt: camera refocus. (This app)", KeyKind.Normal);
             m["L"] = new KeyMeaning("", "With Ctrl+Alt: camera focus lock / unlock. (This app)", KeyKind.Normal);
-            m["LCtrl"] = new KeyMeaning("", "Ctrl+Shift = switch English / Sogou. Tap Ctrl alone = show where the mouse pointer is (Windows).", KeyKind.Normal);
+            m["LCtrl"] = new KeyMeaning("", "Ctrl+Shift = switch input language, if set on the Input language page. Tap Ctrl alone = show where the mouse pointer is (Windows).", KeyKind.Normal);
             m["RCtrl"] = m["LCtrl"];
             m["Caps"] = new KeyMeaning("", "Unchanged (capitals).", KeyKind.Normal);
             return m;
@@ -94,7 +94,7 @@ namespace KPSH
                 new HotkeyDef("Menu + Page Down", "Volume down", "This app", "-2 per press; hold: repeats every 0.1 s after 0.5 s", "Menu", "PgDn"),
                 new HotkeyDef("Insert", "Does nothing (overwrite mode blocked)", "This app", "Shift+Ins paste and Ctrl+Ins copy still work", "Ins"),
                 new HotkeyDef("Mouse button 5 / 4", "Page Up / Page Down in the window under the cursor", "This app", "Hold to repeat"),
-                new HotkeyDef("Ctrl + Shift", "Switch English <-> Sogou", "Windows", "Press and release together", "Ctrl", "Shift"),
+                new HotkeyDef("Ctrl + Shift", "Switch input language", "Windows", "If set as the switch key; press and release together", "Ctrl", "Shift"),
                 new HotkeyDef("Ctrl (tap alone)", "Show where the mouse pointer is", "Windows", "", "Ctrl"),
                 new HotkeyDef("F12", "Developer tools", "Chrome", "Reserved: do not reuse", "F12"),
                 new HotkeyDef("Alt + R", "AMD overlay", "AMD Software", "Other AMD Ctrl+Shift keys were switched off", "Alt", "R"),
@@ -138,6 +138,7 @@ namespace KPSH
             p.Header("Keyboard map", Summary);
             p.Toggle("Key remaps", "Scroll Lock = mute, Pause = play/pause, Menu = next track (hold + PgUp/PgDn = volume), Insert = off.", Enabled, v => Enabled = v);
 
+            p.Live(() => Enabled ? "The remaps are on." : "The remaps are off. The purple and grey keys below show what they would do.", () => Enabled ? Theme.Good : Theme.Muted);
             p.Section("Your keyboard");
             var kv = new KeyboardView(Meanings(), AllHotkeys());
             p.Full(kv);

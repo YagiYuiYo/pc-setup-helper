@@ -1,6 +1,6 @@
 # PC Setup Helper
 
-**Developed by Katherina X. Kexin** · Licence: GPL-3.0 · Private until beta
+**Developed by Katherina X. Kexin** · Licence: GPL-3.0 · Windows 10 and 11
 
 > One calm control panel for a Windows PC: set up its peripherals, keep it clean, and make sure nothing changes without the owner's permission.
 
@@ -22,7 +22,7 @@
 ## Principles
 
 1. **The owner decides.** Nothing is installed, removed or changed without a clear yes. Every action is logged and can be undone.
-2. **Local only.** No account, no cloud, no telemetry unless the user opts in.
+2. **Local only.** No account, no cloud, no telemetry. Feedback and crash reports are sent only when you press Send, or if you switch on "always send crash reports".
 3. **No bundles, no ads.** The opposite of the software it protects against.
 4. **Plain language.** Every switch says what it does, which hardware it touches, when to use it and what it conflicts with.
 
@@ -46,11 +46,21 @@ Safety rules the storage code keeps (proved by the tests, see [docs/ACCEPTANCE.m
 
 1. Download or clone this repository.
 2. Double-click `build.bat` (uses the C# compiler built into Windows; nothing to install). It makes the app and `PC Setup Helper Setup.exe`.
-3. Run `PC Setup Helper Setup.exe`, choose a folder, and tick what you want: **desktop shortcut**, **Start menu shortcut**, **Start with Windows**.
+3. Run `PC Setup Helper Setup.exe` and choose a folder. Tick the parts you want switched on (Devices, Camera, Mouse, Keyboard remaps, Sogou guard; only Devices, which just looks, is ticked for you), then the **desktop shortcut**, **Start menu shortcut** and **Start with Windows**.
 
 It installs for you only, without administrator permission. Run a newer setup to update: your settings and logs stay. To remove the app, use Windows Settings > Apps; the uninstaller asks whether to delete your settings and logs too.
 
 **Development copy:** `PC Setup Helper.exe` in the source folder also runs on its own, with its own `data\` and `logs\`. Its window says "(development copy)", and it never changes the installed copy's start with Windows. Only one copy runs at a time: exit the installed one from its tray icon before testing.
+
+## Feedback, crash reports and privacy
+
+**Settings & logs > About** has the licence, the privacy notes and a feedback form. If the app runs into an error, it shows you the report and asks before sending it. A report holds the app and Windows versions, the error and where in the code it happened; file paths, the Windows user name and the PC's name are taken out. Both go to the developer through Google Forms; contact details are optional.
+
+The app goes online only for feedback and crash reports, driver checks (Windows Update) and vendor apps (winget). It watches the keyboard and mouse to make the remaps, side buttons and keyboard map work, and never saves or sends what you type.
+
+A build made from this repository has no feedback address, so it offers to copy the text instead ([docs/FEEDBACK-SETUP.md](docs/FEEDBACK-SETUP.md)). You can also use [GitHub issues](https://github.com/YagiYuiYo/pc-setup-helper/issues), which everyone can read.
+
+This project is independent of Microsoft, Google, Sogou, Tencent and the hardware makers it mentions; their names belong to them.
 
 ## Repository layout
 
@@ -84,7 +94,8 @@ Each module gets its own page, on/off switch, settings and log entries automatic
 
 | File | Contents | Retention |
 |---|---|---|
-| `logs/app.log` | What each module did and when (one line per event) | Rotated at 5 MB (planned) |
+| `logs/app.log` | What each module did and when (one line per event) | Over 5 MB it becomes `app.old.log` at the next start |
+| `logs/crashes.log` | Error reports, as shown to the user | Kept until the user deletes it |
 | `logs/sogou-install-attempts.txt` | Every blocked or detected reinstall attempt, with time and process command line | Kept until the user deletes it |
 | `data/settings.ini` | The user's choices | — |
 | `logs/devices.log`, `logs/headset.log`, `logs/installs.log` | Device changes, headset messages, approved installs | Kept until the user deletes them |

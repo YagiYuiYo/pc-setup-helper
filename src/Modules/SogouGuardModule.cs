@@ -1,5 +1,6 @@
-// Sogou guard: keeps the removed Sogou add-ons (disk cleaner, picture viewer, PDF editor, wallpaper) from coming back,
+// Sogou guard: keeps four Sogou add-ons (disk cleaner, picture viewer, PDF editor, wallpaper) from installing themselves,
 // and writes every install attempt to logs\sogou-install-attempts.txt. Sogou Pinyin itself is not touched.
+// Files already in the add-ons' folders are only removed when the user asks, and then go to the Recycle Bin.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -14,7 +15,7 @@ namespace KPSH
     {
         public override string Id { get { return "sogouguard"; } }
         public override string Title { get { return "Sogou guard"; } }
-        public override string Summary { get { return "Blocks the four removed Sogou add-ons from reinstalling and records every attempt as evidence."; } }
+        public override string Summary { get { return "Stops four Sogou add-ons (disk cleaner, picture viewer, PDF editor, wallpaper) from installing themselves and records every attempt. Sogou Pinyin itself keeps working."; } }
         public override string Glyph { get { return ""; } }
 
         static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -45,7 +46,7 @@ namespace KPSH
 
         protected override void OnEnable()
         {
-            FinishPendingCleanup();
+            try { LockAll(); } catch (Exception ex) { Log.Error(Id, "lock", ex); }
             foreach (var f in LockedFolders) if (LockState(f) == "has files") filesReported.Add(f);   // known leftovers: not an attempt
             knownUninstall = UninstallEntries();
             foreach (var root in new[] { Local, Roaming, ProgData })
@@ -243,29 +244,43 @@ namespace KPSH
             using (var p = Process.Start(psi)) p.WaitForExit(15000);
         }
 
-        public void LockAll()
+        /// <summary>Locks every place that is empty or missing. A folder with files in it is left as it is.</summary>
+        public void LockAll() { foreach (var f in LockedFolders) if (LockState(f) != "has files") Lock(f); }
+
+        public static void Lock(string f)
         {
-            foreach (var f in LockedFolders)
+            if (LockState(f) == "locked") return;
+            Directory.CreateDirectory(f);
+            Icacls("\"" + f + "\" /deny *S-1-1-0:(OI)(CI)(W,D,DC)");
+            Log.Info("sogouguard", "locked " + f + " -> " + LockState(f));
+        }
+
+        /// <summary>Lifts the locks and removes the empty folders that held them. Folders with files stay.</summary>
+        public static void UnlockAll() { foreach (var f in LockedFolders) Unlock(f); Log.Info("sogouguard", "all locks removed"); }
+
+        public static void Unlock(string f)
+        {
+            if (LockState(f) != "locked") return;
+            Icacls("\"" + f + "\" /remove:d *S-1-1-0");
+            try { if (Directory.GetFileSystemEntries(f).Length == 0) Directory.Delete(f); } catch (Exception ex) { Log.Error("sogouguard", "unlock " + f, ex); }
+        }
+
+        static List<string> WithFiles() { var l = new List<string>(); foreach (var f in LockedFolders) if (LockState(f) == "has files") l.Add(f); return l; }
+
+        /// <summary>Asks, then moves the add-ons' files to the Recycle Bin and locks their folders.</summary>
+        void ClearAndLock()
+        {
+            var found = WithFiles();
+            if (found.Count == 0) { LockAll(); MessageBox.Show("None of these folders has files in it. All of them are locked.", App.Name); return; }
+            if (MessageBox.Show("Move these folders and everything in them to the Recycle Bin, then lock them?\r\n\r\n" + string.Join("\r\n", found.ToArray()) +
+                                "\r\n\r\nThe add-ons they belong to will stop working. Choose No if you use one of them or keep files there.", App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            var left = new List<string>();
+            foreach (var f in found)
             {
-                string st = LockState(f);
-                if (st == "locked") continue;
-                if (st == "has files") { try { Directory.Delete(f, true); } catch { Log.Info(Id, "still in use, will retry at next start: " + f); continue; } }
-                Directory.CreateDirectory(f);
-                Icacls("\"" + f + "\" /deny *S-1-1-0:(OI)(CI)(W,D,DC)");
-                Log.Info(Id, "locked " + f + " -> " + LockState(f));
+                try { Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(f, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin); Log.Info(Id, "moved to the Recycle Bin: " + f); Lock(f); }
+                catch (Exception ex) { Log.Error(Id, "clear " + f, ex); left.Add(f); }
             }
-        }
-
-        public static void UnlockAll()
-        {
-            foreach (var f in LockedFolders) if (Directory.Exists(f)) Icacls("\"" + f + "\" /remove:d *S-1-1-0");
-            Log.Info("sogouguard", "all locks removed");
-        }
-
-        // The PDF add-on left one menu file loaded in Explorer; it can be deleted after a restart.
-        void FinishPendingCleanup()
-        {
-            try { LockAll(); } catch (Exception ex) { Log.Error(Id, "lock", ex); }
+            if (left.Count > 0) MessageBox.Show("Still in use, so not cleared:\r\n\r\n" + string.Join("\r\n", left.ToArray()) + "\r\n\r\nRestart the PC and try again.", App.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         public override string Status { get { return Enabled ? "Watching. Install attempts recorded: " + attempts : "Off"; } }
@@ -274,7 +289,7 @@ namespace KPSH
         {
             var p = new PageBuilder();
             p.Header(Title, Summary);
-            p.Toggle("Watch and record install attempts", "Checks for the add-ons' programs, new folders and new Sogou-published programs every 5 seconds. Attempts are recorded silently, without pop-ups.", Enabled, v => Enabled = v);
+            p.Toggle("Block the add-ons and record attempts", "Puts an empty, locked folder in each place listed below and checks every 5 seconds for the add-ons' programs. Attempts are recorded without pop-ups. Switching this off stops the watching; the locks stay until you press Remove all locks.", Enabled, v => Enabled = v);
             p.Live(() => "Attempts recorded so far: " + attempts, () => attempts > 0 ? Theme.Warn : Theme.Good);
             p.Buttons("Report", (Action)ShowReport,
                       "Open attempt log", (Action)(() => { if (!File.Exists(LogFile)) File.WriteAllText(LogFile, ""); Process.Start("notepad.exe", "\"" + LogFile + "\""); }));
@@ -288,17 +303,22 @@ namespace KPSH
                 {
                     string st = LockState(f);
                     var it = new ListViewItem(new[] { f, st });
-                    it.ForeColor = st == "locked" ? Theme.Good : Theme.Bad; lv.Items.Add(it);
+                    it.ForeColor = st == "locked" ? Theme.Good : Enabled ? Theme.Bad : Theme.Muted; lv.Items.Add(it);
                 }
             };
-            fill();
-            p.Buttons("Re-check", fill, "Re-lock all", (Action)(() => { LockAll(); fill(); }));
+            fill(); bool shownFor = Enabled;
+            App.StatusChanged += () => App.OnUi(() => { if (!lv.IsDisposed && shownFor != Enabled) { shownFor = Enabled; fill(); } });
+            p.Buttons("Check again", fill, "Lock all empty ones", (Action)(() => { LockAll(); fill(); }), "Clear and lock...", (Action)(() => { ClearAndLock(); fill(); }),
+                      "Remove all locks", (Action)(() =>
+                      {
+                          if (Enabled) { MessageBox.Show("Switch the guard off first (at the top of this page); while it is on it puts the locks back.", App.Name); return; }
+                          UnlockAll(); fill();
+                      }));
             p.Note("Each location is an empty folder that nobody may write into or delete, so the add-on installers cannot recreate it. " +
-                   "Sogou Pinyin keeps working normally. 'sogoupdf' may show 'has files' until the next restart (one menu file was still loaded in Explorer); the app finishes it automatically at start.");
+                   "A place that shows 'has files' already holds an add-on and is left alone until you press Clear and lock; its files then go to the Recycle Bin.");
 
-            p.Section("Removed on 7 Dec 2026");
-            p.Note("磁盘管理 disk cleaner (kdiskmgr_sogou), 看图 picture viewer (kfastpic_sogou), PDF编辑转换器 PDF editor (sogoupdf + fastpdf_sogou), wallpaper (kwallpaper_sogou), and leftovers in ProgramData. About 1.4 GB freed. " +
-                   "Official complaint contacts: ts@sogou-inc.com, IMETS@tencent.com, jiufen@sogou-inc.com (personal-information protection).");
+            p.Section("What is blocked");
+            p.Note("磁盘管理 disk cleaner (kdiskmgr_sogou), 看图 picture viewer (kfastpic_sogou), PDF编辑转换器 PDF editor (sogoupdf, fastpdf_sogou) and wallpaper (kwallpaper_sogou).");
             return p.Panel;
         }
     }

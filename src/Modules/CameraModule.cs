@@ -1,4 +1,4 @@
-// Camera: helps the UGREEN Camera 2K focus. The camera's own autofocus logic lives in its firmware;
+// Camera: helps a webcam with autofocus (made for the UGREEN Camera 2K) focus. The camera's own autofocus logic lives in its firmware;
 // this module can only switch focus between Auto/Manual and set the lens position (0-1023).
 using System;
 using System.Collections.Generic;
@@ -102,7 +102,8 @@ namespace KPSH
         public override string Id { get { return "camera"; } }
         public override string Title { get { return "Camera"; } }
         public override string Summary { get { return "Focus, exposure, white balance and every other control the webcam allows. Scanned each time the camera connects."; } }
-        const string FocusSummary = "Refocus or lock the UGREEN webcam's focus with a hotkey. Locking stops the lens hunting in low light during calls.";
+        const string OffText = "The camera helper is off. Switch it on on the Focus tab.";
+        const string FocusSummary = "Refocus or lock the webcam's focus with a hotkey. Locking stops the lens hunting in low light during calls.";
         public override string Glyph { get { return ""; } }
 
         const int SettleMs = 4000, Nudge = 200;
@@ -377,7 +378,7 @@ namespace KPSH
             p.Header("Image & exposure", "Every image control this camera allows, at its full range. Changes apply at once and show in any app using the camera.");
             if (props == null)
             {
-                p.Live(() => "Camera not found. Plug it in; it is scanned automatically when it connects.", () => Theme.Bad);
+                p.Live(() => Enabled ? "Camera not found. Plug it in; it is scanned automatically when it connects." : OffText, () => Enabled ? Theme.Bad : Theme.Muted);
                 p.Buttons("Scan again", (Action)Scan);
                 return p.Panel;
             }
@@ -425,7 +426,7 @@ namespace KPSH
             p.Header("Features", "What this camera supports. The camera is scanned every time it connects; the tabs follow the result.");
             if (props == null)
             {
-                p.Live(() => "Camera not found (last scan " + Time(scannedAt) + ").", () => Theme.Bad);
+                p.Live(() => Enabled ? "Camera not found (last scan " + Time(scannedAt) + ")." : OffText, () => Enabled ? Theme.Bad : Theme.Muted);
                 p.Buttons("Scan again", (Action)Scan);
                 return p.Panel;
             }

@@ -4,7 +4,7 @@ Instructions for Claude Code sessions working on this repository. Read before ch
 
 ## What this is
 PC Setup Helper is a Windows tray app (WinForms, C#) that sets up and controls the owner's peripherals and keeps unwanted software out.
-Developed by **Katherina X. Kexin**. Licence: GPL-3.0. The GitHub repo is **private until beta**.
+Developed by **Katherina X. Kexin**. Licence: GPL-3.0. The GitHub repo is going public: treat every commit as published.
 
 Modules (one file each in `src/Modules/`): Camera (tabs: Focus, Image & exposure, Features; controls in `CameraImage.cs`), Mouse, Keyboard & hotkeys (tabs: Keyboard map, Windows hotkeys, App hotkeys, Live check), Input language, Devices (tabs: Devices, Headset), Storage (tabs: Overview, Plan, Folders & files, Programs & games, Windows space; engine in `src/Storage/`, cleanup rules in `rules/storage-rules.json`), Sogou guard, Template ("+ Your next module").
 
@@ -32,7 +32,7 @@ data/, logs/            per-PC settings and logs - gitignored, never commit
 - Two copies on the owner's PC: `D:\PC Setup Helper` is the installed one the owner uses; this folder is for development and testing only. They share one mutex, so only one runs at a time. After testing, start the installed copy again. Update the installed copy only with `PC Setup Helper Setup.exe` and only when the owner asks.
 - On the PC: exit this folder's copy if it is running, run `build.bat` (app and installer), check `build-log.txt` is empty, start `PC Setup Helper.exe`.
 - In a Linux/cloud session you can only compile-check:
-  `mcs -target:winexe -langversion:5 -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.Management.dll -r:System.Web.Extensions.dll -recurse:'src/*.cs' -out:/tmp/check.exe`
+  `mcs -target:winexe -langversion:5 -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.Management.dll -r:System.Web.Extensions.dll -r:Microsoft.VisualBasic.dll -recurse:'src/*.cs' -out:/tmp/check.exe`
   (needs `mono-mcs`, `libmono-system-management4.0-cil` and `libmono-system-web-extensions4.0-cil`). Say clearly that the app was not run or tested.
 - Keep `.bat` / `.ps1` files CRLF. Avoid non-ASCII text in `.ps1` files (Windows PowerShell 5.1 misreads UTF-8 without a BOM).
 
@@ -42,11 +42,13 @@ data/, logs/            per-PC settings and logs - gitignored, never commit
 3. **No personal data** in code, docs, commits or any outgoing message: no real names, email addresses, account names or paths that reveal them. Credit work to Katherina X. Kexin.
 4. Commit as `Katherina X. Kexin <YagiYuiYo@users.noreply.github.com>`, small focused commits, message explains why. Update `CHANGELOG.md` for user-visible changes.
 5. Drive layout on the owner's PC: C: system only, D: applications, F: everything else (repos live in `F:\GitHub`). Nothing new on C: unless it must be there.
-6. Never install, uninstall or move things on the PC without asking. The owner prefers to run scripts himself for file moves: give him a script that asks Y/N, copies, verifies and logs. Never delete a file that exists in only one copy; deleting the original is fine once the copy or transfer is done and verified.
+6. Never install, uninstall or move things on the PC without asking. The owner prefers to run scripts for file moves in person: hand over a script that asks Y/N, copies, verifies and logs. Never delete a file that exists in only one copy; deleting the original is fine once the copy or transfer is done and verified.
 7. Ask before anything that sends messages, accepts terms or grants access; never do it on the owner's behalf unasked.
 8. UI text must be readable: whole words, no word split across lines, no clipped labels. Check every page you touch.
 
 ## How things fit
 - A module is a `ModuleBase` subclass: `Id`, `Title`, `Summary`, `Glyph`, `OnEnable`/`OnDisable`, `Status`, `CreatePage()` built with `PageBuilder`. Settings go through `Settings.Get/Set("<module>.<key>")`; log with `Log.Info/Error`.
 - All keyboard/mouse hooks go through `Hooks` (one shared hook); injected keys are tagged with `Hooks.Mark`.
+- A new PC starts with every module off unless `DefaultEnabled` says otherwise (only for modules that just look) or it was ticked in the installer. A module with a switch must be listed in `AppInfo.Features` (a test checks it). Nothing is deleted or changed at first start.
+- Feedback and crash reports: `src/Core/Feedback.cs`, `src/UI/AboutPage.cs`. The form address comes from `feedback-form.txt` (gitignored, never commit it). No other code may go online without the owner's yes.
 - Global hotkeys go through `HotkeyWindow.Register`, which returns 0 if the combination is taken - always handle that.

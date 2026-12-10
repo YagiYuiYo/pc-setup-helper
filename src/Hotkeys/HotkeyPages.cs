@@ -48,7 +48,7 @@ namespace KPSH
             p.Header("App hotkeys", "Hotkeys of the apps on this PC, this app's own, and any you add. A clash is flagged in red. " +
                      "\"Everywhere\" hotkeys work whatever window is in front, so two of them on the same keys clash; \"inside the app\" ones only work in that app's window.");
             var list = HotkeyCatalog.Load();
-            var lv = p.Table(new[] { "Keys", "What it does", "App", "Works", "Status", "From" }, new[] { 140, 200, 120, 100, 380, 80 }, 420);
+            var lv = p.Table(new[] { "Keys", "What it does", "App", "Works", "Status", "From" }, new[] { 150, 200, 120, 110, 260, 80 }, 420, 4);
             lv.MultiSelect = false;
             var info = new Label { UseMnemonic = false, Font = Theme.Bold, AutoSize = true, Margin = new Padding(0, 2, 0, 6) };
 
@@ -238,10 +238,10 @@ namespace KPSH
                 var boxes = new CheckedListBox { Dock = DockStyle.Fill, CheckOnClick = true, BorderStyle = BorderStyle.None, BackColor = Theme.Card };
                 foreach (var x in same) boxes.Items.Add(x.App + "  -  " + x.Action + "  (" + (x.Scope == HkScope.Global ? "everywhere" : "inside the app") + ")" +
                                                         (x.Changeable ? "  [can change here]" : x.Source == "This app" ? "  [key remap]" : ""), false);
-                var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(10) };
+                var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 62, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(4, 10, 4, 10) };
                 var go = PageBuilder.MakeButton("Open selected", () => { f.DialogResult = DialogResult.OK; f.Close(); });
                 var cancel = PageBuilder.MakeButton("Cancel", () => { f.DialogResult = DialogResult.Cancel; f.Close(); });
-                bar.Controls.Add(go); bar.Controls.Add(cancel);
+                bar.Controls.Add(go); bar.Controls.Add(cancel); f.AcceptButton = go; f.CancelButton = cancel;
                 var wrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 4, 14, 4) }; wrap.Controls.Add(boxes);
                 f.Controls.Add(wrap); f.Controls.Add(bar); f.Controls.Add(top);
                 if (f.ShowDialog() != DialogResult.OK) return;
@@ -310,9 +310,10 @@ namespace KPSH
                 keys.TextChanged += delegate { validate(); };
                 validate();
 
-                var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(10) };
+                var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 62, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(4, 10, 4, 10) };
                 bar.Controls.Add(PageBuilder.MakeButton("Save", () => { f.DialogResult = DialogResult.OK; f.Close(); }));
                 bar.Controls.Add(PageBuilder.MakeButton("Cancel", () => { f.DialogResult = DialogResult.Cancel; f.Close(); }));
+                f.AcceptButton = (Button)bar.Controls[0]; f.CancelButton = (Button)bar.Controls[1];
                 f.Controls.Add(t); f.Controls.Add(bar);
                 if (f.ShowDialog() != DialogResult.OK) return false;
                 if (keys.Text.Trim().Length == 0) { MessageBox.Show("Enter the keys.", App.Name); return false; }

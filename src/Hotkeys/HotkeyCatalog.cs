@@ -68,7 +68,7 @@ namespace KPSH
             a(W, "Win + Down", "Restore / minimise the window", "");
             a(W, "Win + Left", "Snap the window to the left half", "");
             a(W, "Win + Right", "Snap the window to the right half", "");
-            a(W, "Win + Shift + Left", "Move the window to the other monitor", "Useful with your two screens.");
+            a(W, "Win + Shift + Left", "Move the window to the other monitor", "For PCs with two or more screens.");
             a(W, "Win + Shift + Right", "Move the window to the other monitor", "");
             a(W, "Win + Ctrl + D", "New virtual desktop", "");
             a(W, "Win + Ctrl + Left", "Previous virtual desktop", "");
@@ -84,7 +84,7 @@ namespace KPSH
             a(T, "Win + V", "Clipboard history", "Turn it on the first time it asks.");
             a(T, "Win + .", "Emoji and symbols panel", "");
             a(T, "Win + Space", "Pick the input method from a list", "");
-            a(T, "Ctrl + Shift", "Switch English / Sogou", "Set on this PC (Settings > Time & Language > Typing > Advanced keyboard settings).");
+            a(T, "Ctrl + Shift", "Switch input language", "If set as the switch key (Settings > Time & Language > Typing > Advanced keyboard settings).");
             a(T, "Win + H", "Voice typing", "");
             a(X, "Ctrl + Alt + Delete", "Security screen: lock, switch user, Task Manager", "Cannot be changed or blocked by any app.");
             a(X, "Ctrl + Shift + Esc", "Task Manager", "");
@@ -185,7 +185,7 @@ namespace KPSH
                 h("chrome.close", "Ctrl + W", "Close tab", "Chrome", HkScope.InApp, ""),
                 h("chrome.address", "Ctrl + L", "Go to the address bar", "Chrome", HkScope.InApp, ""),
                 h("chrome.incognito", "Ctrl + Shift + N", "New incognito window", "Chrome", HkScope.InApp, ""),
-                h("sogou.switch", "Ctrl + Shift", "Switch English / Sogou", "Windows", HkScope.Global, "Set in Windows typing settings"),
+                h("sogou.switch", "Ctrl + Shift", "Switch input language", "Windows", HkScope.Global, "Set in Windows typing settings"),
                 new AppHotkey { Id = "this.refocus", Keys = cam != null ? cam.RefocusKeys : "Ctrl + Alt + F", Action = "Camera: refocus (then lock)", App = ThisApp, Scope = HkScope.Global, Source = "This app", Changeable = true, Notes = "Change it here" },
                 new AppHotkey { Id = "this.lock", Keys = cam != null ? cam.LockKeys : "Ctrl + Alt + L", Action = "Camera: lock / unlock focus", App = ThisApp, Scope = HkScope.Global, Source = "This app", Changeable = true, Notes = "Change it here" },
                 h("this.mute", "Scroll Lock", "Mute / unmute", ThisApp, HkScope.Global, "Key remap: switch off on the Keyboard map tab"),
@@ -304,7 +304,8 @@ namespace KPSH
                     if (HotkeyProbe.IsTaken(m, k))
                     {
                         string who; known.TryGetValue(combo, out who);
-                        string sys = SystemUse(combo);
+                        var own = Windows().FirstOrDefault(s => s.Combo == combo);
+                        string sys = own == null ? null : own.Action;
                         result.Add(new[] { combo, who ?? (sys != null ? "Windows: " + sys : "Unknown program (not in your list)") });
                     }
                     else if (m == (HotkeyText.CTRL | HotkeyText.ALT) && k >= Keys.A && k <= Keys.Z && !known.ContainsKey(combo) && SystemUse(combo) == null)

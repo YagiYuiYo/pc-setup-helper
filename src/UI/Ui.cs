@@ -72,6 +72,30 @@ namespace KPSH
             Panel.AutoScroll = true; Panel.BackColor = Theme.Page; Panel.Padding = new Padding(Pad, 22, Pad, 22);
             Panel.Resize += delegate { Stretch(); };
             Panel.ControlAdded += delegate { Stretch(); };
+            Panel.Layout += delegate { FitScrolling(); };
+            Panel.HandleCreated += delegate { FitScrolling(); };
+        }
+
+        // Texts get their final height only after the resize, and a FlowLayoutPanel then scrolls too far or not far enough.
+        // So once things have settled, the scroll height is set from where the last control ends.
+        bool waiting, fitting;
+        void FitScrolling()
+        {
+            if (waiting || fitting || !Panel.IsHandleCreated) return;
+            waiting = true;
+            Panel.BeginInvoke((Action)(() =>
+            {
+                waiting = false; if (Panel.IsDisposed) return;
+                fitting = true;
+                try
+                {
+                    Panel.PerformLayout();
+                    int end = 0; foreach (Control c in Panel.Controls) if (c.Visible) end = Math.Max(end, c.Bottom + c.Margin.Bottom);
+                    var size = new Size(0, end - Panel.AutoScrollPosition.Y + Panel.Padding.Bottom);
+                    if (end > 0 && Panel.AutoScrollMinSize != size) Panel.AutoScrollMinSize = size;
+                }
+                finally { fitting = false; }
+            }));
         }
 
         int Inner { get { return Math.Max(400, Panel.ClientSize.Width - Pad * 2 - SystemInformation.VerticalScrollBarWidth); } }

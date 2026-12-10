@@ -1,4 +1,4 @@
-// Input language: shows the English + Sogou setup and the Ctrl+Shift switch, and can re-apply it.
+// Input language: shows the installed input languages and the switch key; for Sogou Pinyin users, can make it the only Chinese input method.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -11,7 +11,7 @@ namespace KPSH
     {
         public override string Id { get { return "language"; } }
         public override string Title { get { return "Input language"; } }
-        public override string Summary { get { return "English (US keyboard) and Sogou Pinyin only. Ctrl+Shift switches between them."; } }
+        public override string Summary { get { return "The input languages on this PC and the keys that switch between them."; } }
         public override string Glyph { get { return ""; } }
         public override bool CanDisable { get { return false; } }
 
@@ -34,14 +34,21 @@ namespace KPSH
 
         public override string Status { get { return "Switch key: " + SwitchKey(); } }
 
+        static string Backup { get { return Path.Combine(Paths.ScriptDir, "input-methods-backup.json"); } }
+
         static void RunScript(bool undo)
         {
             string ps1 = Path.Combine(Paths.ScriptDir, "input-methods.ps1");
             if (!File.Exists(ps1)) { MessageBox.Show("Script not found: " + ps1, App.Name); return; }
+            if (undo && !File.Exists(Backup)) { MessageBox.Show("There is nothing to put back: this app has not changed the input list on this PC.", App.Name); return; }
+            string ask = undo ? "Put the input languages and switch keys back to how they were before this app first changed them?"
+                : "Change this PC's input methods?\r\n\r\n- Microsoft Pinyin is taken off the list, so Sogou Pinyin is the only Chinese input method.\r\n- Ctrl + Shift becomes the key that switches languages; Left Alt + Shift stops doing so.\r\n\r\n" +
+                  "Other languages stay. Nothing changes if Sogou Pinyin is not installed. The list as it is now is saved, so it can be put back.";
+            if (MessageBox.Show(ask, App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\"" + (undo ? " -Undo" : ""))
                       { CreateNoWindow = true, UseShellExecute = false };
             using (var pr = Process.Start(psi)) pr.WaitForExit(60000);
-            Log.Info("language", undo ? "restored the earlier input list" : "re-applied English + Sogou, Ctrl+Shift");
+            Log.Info("language", undo ? "restored the earlier input list" : "Sogou Pinyin as the only Chinese input method, Ctrl+Shift");
         }
 
         public override Control CreatePage()
@@ -50,14 +57,15 @@ namespace KPSH
             p.Header(Title, Summary);
             p.Section("Now");
             p.Live(() => "Installed: " + Current(), null);
-            p.Live(() => "Switch between them: " + SwitchKey(), () => SwitchKey() == "Ctrl + Shift" ? Theme.Good : Theme.Warn);
+            p.Live(() => "Switch between them: " + SwitchKey(), null);
             p.Section("How to use");
-            p.Note("Ctrl+Shift (press and release together) switches English <-> Sogou. Shortcuts that include more keys, such as Ctrl+Shift+T, are not affected.\n" +
-                   "Sogou's own Shift-key switch is meant to be off: in Sogou, right-click its toolbar > 设置属性 > 按键 > 中英文切换 > 无.\n" +
+            p.Note("With Ctrl+Shift as the switch key, press and release both together to change language. Shortcuts that include more keys, such as Ctrl+Shift+T, are not affected.\n" +
+                   "If you use Sogou Pinyin, its own Shift key switch can get in the way. To turn it off in Sogou, right-click its toolbar > 设置属性 > 按键 > 中英文切换 > 无.\n" +
                    "Win+Space shows the list of input methods if you ever need it.");
-            p.Section("Repair");
-            p.Buttons("Re-apply English + Sogou with Ctrl+Shift", (Action)(() => RunScript(false)),
-                      "Restore the list from before (with MS Pinyin + Spanish)", (Action)(() => RunScript(true)),
+            p.Section("For Sogou Pinyin users");
+            p.Note("Makes Sogou Pinyin the only Chinese input method and Ctrl+Shift the switch key. You are asked before anything changes.");
+            p.Buttons("Use Sogou Pinyin with Ctrl+Shift...", (Action)(() => RunScript(false)),
+                      "Put the earlier list back...", (Action)(() => RunScript(true)),
                       "Open Windows language settings", (Action)(() => Process.Start("ms-settings:regionlanguage")));
             return p.Panel;
         }

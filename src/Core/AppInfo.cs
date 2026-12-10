@@ -6,7 +6,17 @@ namespace KPSH
         public const string Name = "PC Setup Helper";
         public const string Developer = "Katherina X. Kexin";
         public const string Version = "0.2.0-dev";
+        public const string RepoUrl = "https://github.com/YagiYuiYo/pc-setup-helper";
         /// <summary>Named event that asks the running app to exit cleanly (the installer sets it before an update).</summary>
         public const string ExitSignal = "PCSetupHelper_Exit";
+        /// <summary>Asks the app (not its window) to lift the Sogou folder locks; the uninstaller runs this before deleting the app.</summary>
+        public const string RemoveLocksArg = "/remove-locks";
+        /// <summary>The parts that can be switched on or off, as offered by the installer: module id, name, what it does.</summary>
+        public static readonly string[][] Features = {
+            new[] { "devices", "Devices", "Lists what is connected and tells you when something is plugged in. Only looks." },
+            new[] { "camera", "Camera", "Focus hotkeys (Ctrl + Alt + F and Ctrl + Alt + L) and webcam image controls." },
+            new[] { "mouse", "Mouse", "Side buttons page up and down; filters stray wheel jumps." },
+            new[] { "keyboard", "Keyboard remaps", "Scroll Lock = mute, Pause = play / pause, Menu = next track, Insert = off." },
+            new[] { "sogouguard", "Sogou guard", "Stops four Sogou add-ons from installing themselves. Sogou Pinyin keeps working." } };
     }
 }

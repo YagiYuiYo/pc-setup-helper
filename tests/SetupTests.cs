@@ -89,6 +89,24 @@ namespace KPSH.Tests
             finally { Registry.CurrentUser.DeleteSubKeyTree(Key, false); }
         }
 
+        public static void TestFirstInstallWritesTheChoices()
+        {
+            using (var t = new TempDir())
+            try
+            {
+                var e = Engine(t); string app = t.Sub("app"), setup = t.Sub("setup.exe"), ini = Path.Combine(app, @"data\settings.ini"); File.WriteAllText(setup, "setup");
+                var picks = new Dictionary<string, bool> { { "devices", true }, { "sogouguard", false } };
+                Assert.True(SetupEngine.IsFirstInstall(app), "asks on a first install");
+                e.Install(new SetupOptions { Folder = app, Features = picks }, Payload(SetupEngine.ExeName), setup);
+                Assert.Equal("app.defaults=2|devices.enabled=1|sogouguard.enabled=0", string.Join("|", File.ReadAllLines(ini)), "choices saved");
+                Assert.True(!SetupEngine.IsFirstInstall(app), "an update does not ask again");
+                File.WriteAllText(ini, "mine");
+                e.Install(new SetupOptions { Folder = app, Features = picks }, Payload(SetupEngine.ExeName), setup);
+                Assert.Equal("mine", File.ReadAllText(ini), "existing settings are never replaced");
+            }
+            finally { Registry.CurrentUser.DeleteSubKeyTree(Key, false); }
+        }
+
         public static void TestFolderChecks()
         {
             using (var t = new TempDir())
