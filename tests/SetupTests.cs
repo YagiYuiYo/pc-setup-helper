@@ -116,7 +116,9 @@ namespace KPSH.Tests
                 Assert.True(SetupEngine.FolderProblem(t.Sub("other")).Contains("other files"), "a folder with someone's files");
                 Put(t.Sub(@"dev\build.bat"), ""); Directory.CreateDirectory(t.Sub(@"dev\src"));
                 Assert.True(SetupEngine.FolderProblem(t.Sub("dev")).Contains("source code"), "the development copy");
-                Assert.True(SetupEngine.FolderProblem(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "PC Setup Helper")).Contains("administrator"), "a folder that needs administrator rights");
+                bool admin; using (var me = System.Security.Principal.WindowsIdentity.GetCurrent()) admin = new System.Security.Principal.WindowsPrincipal(me).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+                if (!admin)   // GitHub's build machines run as administrator, where nothing is refused
+                    Assert.True(SetupEngine.FolderProblem(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "PC Setup Helper")).Contains("administrator"), "a folder that needs administrator rights");
                 Assert.Equal<string>(null, SetupEngine.FolderProblem(t.Sub(@"a\b")), "a new folder is fine");
                 Assert.True(!Directory.Exists(t.Sub("a")), "checking a folder leaves nothing behind");
             }
