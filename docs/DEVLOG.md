@@ -2,6 +2,15 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2026-12-11 — Laptop support (for 1.1.0)
+**Done**
+- `DeviceScan.cs`: reading Windows and deciding what is a device are separate, so the rules run on made-up PCs in `tests/DeviceTests.cs`. Parts are recognised by ids and HID usage (000D:0005 = touchpad), never by their names, which Windows translates.
+- Built in or not comes from Windows (`DEVPKEY_Device_InLocalMachineContainer`) for USB, from the video connection for screens. Driver details come with the same question.
+- Battery wear from `powercfg /batteryreport /xml`; the temporary file is deleted at once and serial numbers in it are not read.
+- Touchpads send scroll steps that are not whole wheel notches (120), so the wheel filter skips those.
+**Open**
+- Not run on a real laptop yet: device list, battery page, touchpad scrolling, display scaling above 100 %.
+
 ## 2026-12-11 — Update check, release process, version 1.0.0
 **Done**
 - `src/Core/Updates.cs`: daily look at GitHub's latest published release, one notice per version (`updates.told`), download with SHA-256 check, then the normal installer. Feedback tested against the real form.
