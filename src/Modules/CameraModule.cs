@@ -119,7 +119,7 @@ namespace KPSH
             autoLock = Settings.GetBool("camera.autoLockAfterRefocus", true);
             if (lockedValue < 0) locked = false;
             keepImage = Settings.GetBool("camera.keepImage", false);
-            watch.Interval = 5000; watch.Tick += delegate { Watchdog(); };
+            watch.Interval = 5000; watch.Tick += delegate { watch.Interval = BatteryInfo.OnBattery ? 20000 : 5000; Watchdog(); };   // looking at the camera costs power
             settle.Tick += delegate { SettleTick(); };
         }
 
