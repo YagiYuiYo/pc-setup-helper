@@ -14,7 +14,7 @@ Newest first. One entry per working session: what was done, what was found, what
 - A FlowLayoutPanel got the scroll height wrong after texts re-wrapped (too long, then too short). `PageBuilder.FitScrolling` now sets it from the last control.
 - The app asked for no display scaling, so at 125 % and more the text would have outgrown its place. It now uses Windows' GDI scaling.
 **Open**
-- Not tried: a screen scaled above 100 %, a real Google Form, a trial install with the new tick-box page (the page was only drawn and looked at).
+- Not tried: a screen scaled above 100 %, a trial install with the new tick-box page (the page was only drawn and looked at).
 
 ## 2026-12-10 — Installer, separate installed and development copies
 **Done**

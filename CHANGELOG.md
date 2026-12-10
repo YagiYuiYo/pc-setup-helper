@@ -17,6 +17,7 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 ### Fixed
 - With Windows display scaling above 100 % (most laptops), text would not have fitted its place; Windows now scales the whole window. The window also fits small screens.
 - The buttons in the hotkey dialogs sat on the window's edge, and Escape did not close them.
+- The Overview said storage was "Not scanned yet" after a restart, although a scan was saved.
 - The device scan gave up if the PC went to sleep during it; it now tries again, and the Overview says when it is still looking or has failed.
 - The "Official app" column on the Devices page and the last columns on App hotkeys were cut off.
 - An error while starting winget could close the app.

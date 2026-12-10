@@ -108,7 +108,7 @@ namespace KPSH
             get
             {
                 if (scanning) return "Scanning: " + stage;
-                if (report == null) return "Not scanned yet";
+                if (report == null) return !loaded && System.IO.File.Exists(Scanner.ReportFile) ? "Scanned earlier. Open the page for the results." : "Not scanned yet";
                 string sys = report.Space.SystemDrive;
                 long[] s;
                 string free = report.DriveSpace.TryGetValue(sys, out s) ? ", " + sys + " " + Fmt.Bytes(s[1]) + " free" : "";
