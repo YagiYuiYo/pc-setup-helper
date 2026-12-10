@@ -4,13 +4,13 @@
 
 > One calm control panel for a Windows PC: set up its peripherals, keep it clean, and make sure nothing changes without the owner's permission.
 
-**Status:** v0.2 personal edition in progress (one PC, in daily use); the Storage module is complete through its six phases. Universal edition: in planning — see [docs/FEASIBILITY.md](docs/FEASIBILITY.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status:** version 1.0.0, the personal edition. Universal edition: in planning — see [docs/FEASIBILITY.md](docs/FEASIBILITY.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 
 ## What it does
 
-| Area | Personal edition (v0.1, today) | Universal edition (planned) |
+| Area | Personal edition (today) | Universal edition (planned) |
 |---|---|---|
 | **Peripherals** | Webcam focus and image controls (exposure, white balance and more, kept after re-plugging), mouse side buttons, wheel-bounce filter, key remaps, pointer settings | Detect every device at install and every plug / unplug afterwards; identify the vendor; download drivers and the vendor's official app from official sources and install them after one click of permission — the user never has to hunt for downloads |
 | **Hotkeys** | Interactive keyboard map that lights up as you press, full hotkey list, conflict check | Machine-wide hotkey inventory with owner detection and one-click conflict fixes |
@@ -22,7 +22,7 @@
 ## Principles
 
 1. **The owner decides.** Nothing is installed, removed or changed without a clear yes. Every action is logged and can be undone.
-2. **Local only.** No account, no cloud, no telemetry. Feedback and crash reports are sent only when you press Send, or if you switch on "always send crash reports".
+2. **Local only.** No account, no cloud, no telemetry. Feedback and crash reports are sent only when you press Send, or if you switch on "always send crash reports". Once a day the app asks GitHub whether there is a newer version; you can switch that off.
 3. **No bundles, no ads.** The opposite of the software it protects against.
 4. **Plain language.** Every switch says what it does, which hardware it touches, when to use it and what it conflicts with.
 
@@ -42,13 +42,14 @@ Safety rules the storage code keeps (proved by the tests, see [docs/ACCEPTANCE.m
 - Other apps' runtime data (for example Claude's folders) is never touched; old Store app versions are removed only when a newer version is installed.
 - Everything is logged in `logs\`, with undo information.
 
-## Install (personal edition)
+## Install
 
-1. Download or clone this repository.
-2. Double-click `build.bat` (uses the C# compiler built into Windows; nothing to install). It makes the app and `PC Setup Helper Setup.exe`.
-3. Run `PC Setup Helper Setup.exe` and choose a folder. Tick the parts you want switched on (Devices, Camera, Mouse, Keyboard remaps, Sogou guard; only Devices, which just looks, is ticked for you), then the **desktop shortcut**, **Start menu shortcut** and **Start with Windows**.
+1. Download `PC-Setup-Helper-Setup-....exe` from the [latest release](https://github.com/YagiYuiYo/pc-setup-helper/releases/latest). It is not signed yet, so Windows may say "unknown publisher"; `SHA256SUMS.txt` beside it has the file's checksum.
+2. Run it and choose a folder. Tick the parts you want switched on (Devices, Camera, Mouse, Keyboard remaps, Sogou guard; only Devices, which just looks, is ticked for you), then the **desktop shortcut**, **Start menu shortcut** and **Start with Windows**.
 
-It installs for you only, without administrator permission. Run a newer setup to update: your settings and logs stay. To remove the app, use Windows Settings > Apps; the uninstaller asks whether to delete your settings and logs too.
+It installs for you only, without administrator permission. **Updates:** the app tells you once when there is a new version; **Settings & logs > About > Download and install** gets it. Your settings and logs stay. To remove the app, use Windows Settings > Apps; the uninstaller asks whether to delete your settings and logs too.
+
+**Build it yourself:** clone the repository and double-click `build.bat` (it uses the C# compiler built into Windows; nothing to install). It makes the app and its installer.
 
 **Development copy:** `PC Setup Helper.exe` in the source folder also runs on its own, with its own `data\` and `logs\`. Its window says "(development copy)", and it never changes the installed copy's start with Windows. Only one copy runs at a time: exit the installed one from its tray icon before testing.
 
@@ -56,7 +57,7 @@ It installs for you only, without administrator permission. Run a newer setup to
 
 **Settings & logs > About** has the licence, the privacy notes and a feedback form. If the app runs into an error, it shows you the report and asks before sending it. A report holds the app and Windows versions, the error and where in the code it happened; file paths, the Windows user name and the PC's name are taken out. Both go to the developer through Google Forms; contact details are optional.
 
-The app goes online only for feedback and crash reports, driver checks (Windows Update) and vendor apps (winget). It watches the keyboard and mouse to make the remaps, side buttons and keyboard map work, and never saves or sends what you type.
+The app goes online only for the update check (GitHub), feedback and crash reports, driver checks (Windows Update) and vendor apps (winget). It watches the keyboard and mouse to make the remaps, side buttons and keyboard map work, and never saves or sends what you type.
 
 A build made from this repository has no feedback address, so it offers to copy the text instead ([docs/FEEDBACK-SETUP.md](docs/FEEDBACK-SETUP.md)). You can also use [GitHub issues](https://github.com/YagiYuiYo/pc-setup-helper/issues), which everyone can read.
 
@@ -107,6 +108,7 @@ Each module gets its own page, on/off switch, settings and log entries automatic
 ## Project documents
 
 - [CHANGELOG.md](CHANGELOG.md) — what changed in each version
+- [docs/RELEASING.md](docs/RELEASING.md) — branches, version numbers, publishing and updates
 - [docs/DEVLOG.md](docs/DEVLOG.md) — dated development log
 - [docs/FEASIBILITY.md](docs/FEASIBILITY.md) — what a universal edition can and cannot do
 - [docs/ROADMAP.md](docs/ROADMAP.md) — phases and milestones

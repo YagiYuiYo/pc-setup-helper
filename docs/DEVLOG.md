@@ -2,6 +2,16 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2026-12-11 — Update check, release process, version 1.0.0
+**Done**
+- `src/Core/Updates.cs`: daily look at GitHub's latest published release, one notice per version (`updates.told`), download with SHA-256 check, then the normal installer. Feedback tested against the real form.
+- GitHub Actions: build and test on every pull request; a tag `vX.Y.Z` makes a draft release. `docs/RELEASING.md` has the rules.
+**Decided**
+- The installer keeps asking before it closes the app: no silent updates. An update needs a checksum from GitHub, otherwise only the web page is offered.
+- Versions are plain X.Y.Z (no "-dev"); the development copy is told apart by its folder.
+**Open**
+- The check finds nothing while the repository is private. Branch protection for `main` needs a public repository (or a paid plan). The installer is not signed.
+
 ## 2026-12-10 — About page, feedback, crash reports, check before going public
 **Done**
 - About tab under Settings & logs: developer, licence, privacy, trademarks, feedback, crash reports. The name left the sidebar.

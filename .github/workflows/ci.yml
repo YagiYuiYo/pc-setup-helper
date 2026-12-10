@@ -1,0 +1,24 @@
+# Builds the app and runs the tests for every pull request and every change to main.
+name: Build and test
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        shell: cmd
+        run: call build.bat < nul
+      - name: The compiler reported nothing
+        shell: pwsh
+        run: |
+          if ((Get-Item build-log.txt).Length -gt 0) { Get-Content build-log.txt; exit 1 }
+      - name: Test
+        shell: cmd
+        run: call tests\run-tests.bat < nul

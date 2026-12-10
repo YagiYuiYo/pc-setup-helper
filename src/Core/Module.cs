@@ -66,10 +66,19 @@ namespace KPSH
 
         public static void RaiseStatusChanged() { var h = StatusChanged; if (h != null) h(); }
 
-        public static void Notify(string text)
+        /// <summary>Opens the window on Settings & logs > About. Set by Program.</summary>
+        public static Action OpenAbout = delegate { };
+        static Action noticeClicked;
+
+        public static void Notify(string text) { Notify(text, null); }
+
+        /// <summary>A Windows notification; clicked (may be null) runs if the user clicks it.</summary>
+        public static void Notify(string text, Action clicked)
         {
+            noticeClicked = clicked;
             if (Tray != null) Tray.ShowBalloonTip(2500, Name, text, ToolTipIcon.None);
         }
+        public static void NoticeClicked() { var a = noticeClicked; if (a != null) a(); }
 
         public static void OnUi(Action a)
         {

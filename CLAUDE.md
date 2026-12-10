@@ -23,13 +23,13 @@ rules/                  data files the app reads at run time (storage-rules.json
 tests/                  console test runner and made-up fixtures; run tests\run-tests.bat (never put real scan data in fixtures)
 scripts/                PowerShell helpers the app runs
 installer/              SetupEngine.cs (files, shortcuts, registry; tested), SetupProgram.cs (wizard, uninstaller); files it packs are listed in build.bat
-docs/                   DEVLOG, FEASIBILITY, ROADMAP, decisions/ (ADRs)
+docs/                   RELEASING (branches, versions, publishing), DEVLOG, FEASIBILITY, ROADMAP, decisions/ (ADRs)
 data/, logs/            per-PC settings and logs - gitignored, never commit
 ```
 
 ## Build and run
 - Target: Windows 10 22H2, .NET Framework 4.8. Language level **C# 5**: no string interpolation, `?.`, `nameof`, expression-bodied members or tuples.
-- Two copies on the owner's PC: `D:\PC Setup Helper` is the installed one the owner uses; this folder is for development and testing only. They share one mutex, so only one runs at a time. After testing, start the installed copy again. Update the installed copy only with `PC Setup Helper Setup.exe` and only when the owner asks.
+- Two copies on the owner's PC: `D:\PC Setup Helper` is the installed one the owner uses; this folder is for development and testing only. They share one mutex, so only one runs at a time. After testing, start the installed copy again. Update the installed copy only with the installer of a published release and only when the owner asks.
 - On the PC: exit this folder's copy if it is running, run `build.bat` (app and installer), check `build-log.txt` is empty, start `PC Setup Helper.exe`.
 - In a Linux/cloud session you can only compile-check:
   `mcs -target:winexe -langversion:5 -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.Management.dll -r:System.Web.Extensions.dll -r:Microsoft.VisualBasic.dll -recurse:'src/*.cs' -out:/tmp/check.exe`
@@ -41,6 +41,7 @@ data/, logs/            per-PC settings and logs - gitignored, never commit
 2. **No hotkey clashes, ever.** Before adding or changing any hotkey, check Windows' own hotkeys and the apps' (`src/Hotkeys/HotkeyCatalog.cs`, plus a live `HotkeyProbe.IsTaken` check). F12 belongs to Chrome developer tools: never reuse it.
 3. **No personal data** in code, docs, commits or any outgoing message: no real names, email addresses, account names or paths that reveal them. Credit work to Katherina X. Kexin.
 4. Commit as `Katherina X. Kexin <YagiYuiYo@users.noreply.github.com>`, small focused commits, message explains why. Update `CHANGELOG.md` for user-visible changes.
+   **Since 1.0.0, never commit to `main`:** every change starts on a new branch from an up-to-date `main` (`feature/...`, `fix/...`, `docs/...`, `release/X.Y.Z`), goes through a pull request with a green check, and reaches users only as a published release. Follow `docs/RELEASING.md`. Never publish a release without the owner's yes. Never move or reuse a tag.
 5. Drive layout on the owner's PC: C: system only, D: applications, F: everything else (repos live in `F:\GitHub`). Nothing new on C: unless it must be there.
 6. Never install, uninstall or move things on the PC without asking. The owner prefers to run scripts for file moves in person: hand over a script that asks Y/N, copies, verifies and logs. Never delete a file that exists in only one copy; deleting the original is fine once the copy or transfer is done and verified.
 7. Ask before anything that sends messages, accepts terms or grants access; never do it on the owner's behalf unasked.
@@ -50,5 +51,5 @@ data/, logs/            per-PC settings and logs - gitignored, never commit
 - A module is a `ModuleBase` subclass: `Id`, `Title`, `Summary`, `Glyph`, `OnEnable`/`OnDisable`, `Status`, `CreatePage()` built with `PageBuilder`. Settings go through `Settings.Get/Set("<module>.<key>")`; log with `Log.Info/Error`.
 - All keyboard/mouse hooks go through `Hooks` (one shared hook); injected keys are tagged with `Hooks.Mark`.
 - A new PC starts with every module off unless `DefaultEnabled` says otherwise (only for modules that just look) or it was ticked in the installer. A module with a switch must be listed in `AppInfo.Features` (a test checks it). Nothing is deleted or changed at first start.
-- Feedback and crash reports: `src/Core/Feedback.cs`, `src/UI/AboutPage.cs`. The form address comes from `feedback-form.txt` (gitignored, never commit it). No other code may go online without the owner's yes.
+- Feedback and crash reports: `src/Core/Feedback.cs`, `src/UI/AboutPage.cs`. The form address comes from `feedback-form.txt` (gitignored, never commit it). The update check is `src/Core/Updates.cs` (GitHub's latest release, once a day, one notice per version, checksum before the installer starts). No other code may go online without the owner's yes.
 - Global hotkeys go through `HotkeyWindow.Register`, which returns 0 if the combination is taken - always handle that.

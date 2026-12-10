@@ -107,9 +107,12 @@ namespace KPSH
         }
 
         // ---------- Settings & logs ----------
-        static Control SettingsPage()
+        SubTabs settingsTabs;
+        public void ShowAbout() { ShowPage("settings"); settingsTabs.Select(1); }
+
+        Control SettingsPage()
         {
-            var tabs = new SubTabs();
+            var tabs = settingsTabs = new SubTabs();
             tabs.Add("Settings & logs", SettingsTab);
             tabs.Add("About", AboutPage.Create);
             return tabs;

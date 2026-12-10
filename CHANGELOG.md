@@ -2,8 +2,12 @@
 
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] - 0.2.0
+## [Unreleased]
+
+## [1.0.0] - 2026-12-11
+The first published version.
 ### Added
+- **Updates:** the app looks for a newer version on GitHub once a day and tells you once per version. "Download and install" on the About page fetches the installer, checks it and starts it; nothing is installed without you. The daily check can be switched off.
 - **About** page (Settings & logs > About): developer, licence, privacy, other companies' names, feedback and crash reports. The developer's name moved there from the sidebar.
 - **Send feedback** from the About page. Contact details are optional.
 - **Crash reports:** if something goes wrong, a window shows the exact report and asks before sending it; "Always send" is a tick box and a switch on the About page. File paths, the Windows user name and the PC's name are taken out. Reports are also kept in `logs\crashes.log`.
@@ -80,7 +84,6 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 - **Installer**: `build.bat` now also makes `PC Setup Helper Setup.exe`. Choose a folder (D: is suggested when there is one) and tick what you want: desktop shortcut, Start menu shortcut, start with Windows. No administrator permission needed. Running it again updates the app and keeps settings and logs; the app is listed in Windows' installed apps, and uninstalling asks before deleting settings and logs.
 - The copy built in the source folder is now marked "(development copy)" and keeps apart from the installed one: it never changes the start-with-Windows entry, has its own settings, and says so if another copy is already running. The "+ Your next module" page shows only there.
 - The app no longer turns on "Start with Windows" by itself at first run; it is a tick box in the installer and a switch in Settings & logs.
-- Permission ledger, safe cleaner (see docs/ROADMAP.md); log rotation for `logs/app.log`.
 
 ## [0.1.0] - 2026-12-07
 First build of the personal edition, replacing three separate helper scripts.

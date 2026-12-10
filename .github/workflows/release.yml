@@ -1,0 +1,57 @@
+# Pushing a tag such as v1.0.0 builds that version and prepares a draft release with the installer.
+# Users see nothing until the owner opens the draft and presses Publish (docs/RELEASING.md).
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Tag, version, changelog and branch agree
+        shell: pwsh
+        run: |
+          $version = [regex]::Match((Get-Content src/Core/AppInfo.cs -Raw), 'Version = "(\d+\.\d+\.\d+)"').Groups[1].Value
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "The tag is $env:GITHUB_REF_NAME but AppInfo.cs says $version" }
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'The tagged commit is not on main: merge the pull request first' }
+          $log = (Get-Content CHANGELOG.md -Raw -Encoding utf8) -replace "`r", ''
+          $m = [regex]::Match($log, "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## \[|\z)")
+          if (-not $m.Success -or -not $m.Groups[1].Value.Trim()) { throw "CHANGELOG.md has no section for $version" }
+          Set-Content notes.md $m.Groups[1].Value.Trim() -Encoding utf8
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Test
+        shell: cmd
+        run: call tests\run-tests.bat < nul
+      - name: Feedback form address
+        shell: pwsh
+        env:
+          FEEDBACK_FORM: ${{ secrets.FEEDBACK_FORM }}
+        run: |
+          if (-not $env:FEEDBACK_FORM) { throw 'The repository secret FEEDBACK_FORM is missing (docs/FEEDBACK-SETUP.md)' }
+          [IO.File]::WriteAllText("$PWD/feedback-form.txt", $env:FEEDBACK_FORM.Trim())
+      - name: Build
+        shell: cmd
+        run: call build.bat < nul
+      - name: Prepare the files
+        shell: pwsh
+        run: |
+          if ((Get-Item build-log.txt).Length -gt 0) { Get-Content build-log.txt; exit 1 }
+          $name = "PC-Setup-Helper-Setup-$env:VERSION.exe"
+          New-Item out -ItemType Directory | Out-Null
+          Copy-Item 'PC Setup Helper Setup.exe' "out/$name"
+          "$((Get-FileHash "out/$name" -Algorithm SHA256).Hash.ToLower())  $name" | Set-Content out/SHA256SUMS.txt
+          Get-Content out/SHA256SUMS.txt
+      - name: Draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME --draft --verify-tag --title "PC Setup Helper $env:VERSION" --notes-file notes.md (Get-ChildItem out | ForEach-Object FullName)
+          exit $LASTEXITCODE

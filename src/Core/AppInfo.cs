@@ -1,11 +1,22 @@
 // Name, developer and version: shared by the app and its installer (installer\ is compiled with this file only).
+using System.Reflection;
+
+// what Windows shows under Properties > Details
+[assembly: AssemblyTitle(KPSH.AppInfo.Name)]
+[assembly: AssemblyProduct(KPSH.AppInfo.Name)]
+[assembly: AssemblyCompany(KPSH.AppInfo.Developer)]
+[assembly: AssemblyCopyright("Copyright (C) 2026 " + KPSH.AppInfo.Developer + ". GPL-3.0.")]
+[assembly: AssemblyVersion(KPSH.AppInfo.Version)]
+[assembly: AssemblyFileVersion(KPSH.AppInfo.Version)]
+
 namespace KPSH
 {
     public static class AppInfo
     {
         public const string Name = "PC Setup Helper";
         public const string Developer = "Katherina X. Kexin";
-        public const string Version = "0.2.0-dev";
+        /// <summary>Always three numbers; changed only on a release branch (docs\RELEASING.md). The tag v + this starts a release.</summary>
+        public const string Version = "1.0.0";
         public const string RepoUrl = "https://github.com/YagiYuiYo/pc-setup-helper";
         /// <summary>Named event that asks the running app to exit cleanly (the installer sets it before an update).</summary>
         public const string ExitSignal = "PCSetupHelper_Exit";

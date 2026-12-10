@@ -16,6 +16,7 @@ namespace KPSH
             p.Header("About", "Who makes this app, its licence, what happens to your data, and how to reach the developer.");
             p.Note(App.Name + " " + App.Version + (Paths.IsDevCopy ? " (development copy)" : "") + "\nDeveloped by " + App.Developer + "\nCopyright (C) 2026 " + App.Developer + "\nRuns from " + Paths.AppDir);
 
+            UpdateSection(p);
             FeedbackSection(p);
 
             p.Section("Crash reports");
@@ -26,7 +27,7 @@ namespace KPSH
 
             p.Section("Your data");
             p.Note("No account, no adverts, no tracking. Your settings and logs stay in the app's folder on this PC.\n" +
-                   "The app goes online only for things you ask for: sending feedback or a crash report, checking for driver updates (Windows Update), and installing a vendor's app (winget, Microsoft's package manager). Your web browser opens for links.\n" +
+                   "The app goes online to look for a new version of itself on GitHub (once a day; you can switch that off above), and otherwise only for things you ask for: downloading an update, sending feedback or a crash report, checking for driver updates (Windows Update), and installing a vendor's app (winget, Microsoft's package manager). Your web browser opens for links.\n" +
                    "The keyboard and mouse are watched only to make the remaps, the side buttons and the keyboard map work. What you type is never saved or sent.\n" +
                    "Feedback and crash reports are collected with Google Forms, so Google handles them under its own privacy policy. Only the developer reads them. Leave the contact box empty to stay anonymous.");
 
@@ -40,6 +41,25 @@ namespace KPSH
             p.Note("This app is independent. It is not made, approved or supported by Microsoft, Google, Sogou, Tencent, Logitech, Razer, Corsair, SteelSeries, ASUS, Elgato, Jabra, HyperX, UGREEN or any other company it mentions. Their names and trademarks belong to them.\n" +
                    "Vendor apps are downloaded from their publishers and come under the publishers' own terms. The app itself contains no third-party code; it uses only what is part of Windows.");
             return p.Panel;
+        }
+
+        static void UpdateSection(PageBuilder p)
+        {
+            p.Section("Updates");
+            p.Live(() => Updates.StatusText, () => Updates.Failed ? Theme.Bad : Updates.Busy ? Theme.Muted : Updates.Available != null ? Theme.Accent : Theme.Text);
+            Button check = null, install = null;
+            var bar = p.Buttons("Check now", (Action)(() => Updates.Check(null)), "Download and install", (Action)Updates.Install,
+                                "See all versions on GitHub", (Action)(() => Process.Start(Updates.Available != null ? Updates.Available.Page : AppInfo.RepoUrl + "/releases")));
+            check = (Button)bar.Controls[0]; install = (Button)bar.Controls[1];
+            Action upd = () =>
+            {
+                check.Enabled = !Updates.Busy;
+                install.Visible = Updates.Available != null && Updates.Available.CanInstall && !Paths.IsDevCopy; install.Enabled = !Updates.Busy;
+            };
+            upd();
+            var t = new Timer { Interval = 500 }; t.Tick += delegate { if (bar.Visible) upd(); }; t.Start(); bar.Disposed += delegate { t.Dispose(); };
+            if (Paths.IsDevCopy) p.Note("This is the development copy: it checks only when you press the button, and it is updated with git, not with the installer.");
+            else p.Toggle("Check for updates automatically", "Once a day. You get one notice per new version, and nothing is installed until you say so.", Updates.Automatic, v => Updates.Automatic = v);
         }
 
         static void FeedbackSection(PageBuilder p)

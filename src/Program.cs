@@ -65,7 +65,9 @@ namespace KPSH
                 exiter.IsBackground = true; exiter.Start();
 
                 if (!Tray(args)) form.Show();
+                App.OpenAbout = () => { form.ShowAbout(); form.ShowWindow(); };
                 App.OnUi(CrashReporter.Started);
+                Updates.Start();
                 Application.Run();
             }
         }
@@ -91,6 +93,7 @@ namespace KPSH
             menu.Items.Add(new ToolStripMenuItem("Exit (everything back to normal)", null, delegate { Exit(); }));
             tray.ContextMenuStrip = menu;
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) form.ShowWindow(); };
+            tray.BalloonTipClicked += delegate { App.NoticeClicked(); };
             App.Tray = tray;
         }
 
