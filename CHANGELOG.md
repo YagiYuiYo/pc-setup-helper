@@ -3,6 +3,17 @@
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+Laptops.
+### Added
+- **Devices** lists what is built into the PC: a laptop's keyboard, touchpad, touch screen, screen, webcam, fingerprint reader, sound, Wi-Fi and network. The list has two parts, "Plugged in or connected" and "Built in". Point at a device to read everything about it.
+- **Devices > Battery** (only on PCs with a battery): charge, time left, how much the battery has worn and its charge cycles.
+- **Keyboard map:** a laptop keyboard besides the full-size one. The app picks the right one; you can change it.
+### Changed
+- Connecting a dock gives one notice instead of one for every device in it. After sleep, devices that come back give no notice.
+- On battery, the camera is checked every 20 seconds instead of every 5.
+### Fixed
+- The wheel filter no longer touches touchpads, where it could swallow a quick change of direction.
+- Long device names on the Devices page were cut off, also in a small window.
 
 ## [1.0.0] - 2026-12-11
 The first published version.

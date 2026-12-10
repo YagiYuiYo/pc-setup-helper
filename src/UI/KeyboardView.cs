@@ -42,15 +42,42 @@ namespace KPSH
         readonly ToolTip tip = new ToolTip();
         string hover;
 
-        public KeyboardView(Dictionary<string, KeyMeaning> meanings, List<HotkeyDef> hotkeys)
+        public KeyboardView(Dictionary<string, KeyMeaning> meanings, List<HotkeyDef> hotkeys, bool laptop)
         {
             this.meanings = meanings; this.hotkeys = hotkeys;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             BackColor = Theme.Page; Height = 300;
-            BuildLayout();
+            Laptop = laptop;
             Hooks.KeyObserved += OnKey;
             Disposed += delegate { Hooks.KeyObserved -= OnKey; };
             VisibleChanged += delegate { if (!Visible) { down.Clear(); Invalidate(); } };
+        }
+
+        bool compact; float units;   // width of the whole drawing
+        /// <summary>The smaller keyboard most laptops have, or a full-size one.</summary>
+        public bool Laptop
+        {
+            get { return compact; }
+            set { compact = value; units = value ? 16f : 23f; keys.Clear(); down.Clear(); if (value) BuildLaptop(); else BuildLayout(); Invalidate(); }
+        }
+        public int HeightFor(int width) { return Math.Max(240, Math.Min(420, (int)(width / units * 6.5f) + 6)); }
+
+        // Laptops differ most in the right-hand column and around Fn; this is the commonest arrangement.
+        void BuildLaptop()
+        {
+            Row(0f, Ky("Esc", "Esc", 1, 0x1B), Ky("F1", "F1", 1, 0x70), Ky("F2", "F2", 1, 0x71), Ky("F3", "F3", 1, 0x72), Ky("F4", "F4", 1, 0x73), Ky("F5", "F5", 1, 0x74), Ky("F6", "F6", 1, 0x75),
+                Ky("F7", "F7", 1, 0x76), Ky("F8", "F8", 1, 0x77), Ky("F9", "F9", 1, 0x78), Ky("F10", "F10", 1, 0x79), Ky("F11", "F11", 1, 0x7A), Ky("F12", "F12", 1, 0x7B),
+                Ky("Ins", "Ins", 1, 0x2D | E), Ky("PrtSc", "PrtSc", 1, 0x2C, 0x2C | E), Ky("Del", "Del", 1, 0x2E | E));
+            Row(1.4f, Ky("`", "`", 1, 0xC0), Ky("1", "1", 1, 0x31), Ky("2", "2", 1, 0x32), Ky("3", "3", 1, 0x33), Ky("4", "4", 1, 0x34), Ky("5", "5", 1, 0x35), Ky("6", "6", 1, 0x36), Ky("7", "7", 1, 0x37),
+                Ky("8", "8", 1, 0x38), Ky("9", "9", 1, 0x39), Ky("0", "0", 1, 0x30), Ky("-", "-", 1, 0xBD), Ky("=", "=", 1, 0xBB), Ky("Bksp", "Backspace", 2, 0x08), Ky("Home", "Home", 1, 0x24 | E));
+            Row(2.4f, Ky("Tab", "Tab", 1.5f, 0x09), Ky("Q", "Q", 1, 0x51), Ky("W", "W", 1, 0x57), Ky("E", "E", 1, 0x45), Ky("R", "R", 1, 0x52), Ky("T", "T", 1, 0x54), Ky("Y", "Y", 1, 0x59), Ky("U", "U", 1, 0x55),
+                Ky("I", "I", 1, 0x49), Ky("O", "O", 1, 0x4F), Ky("P", "P", 1, 0x50), Ky("[", "[", 1, 0xDB), Ky("]", "]", 1, 0xDD), Ky("\\", "\\", 1.5f, 0xDC), Ky("PgUp", "PgUp", 1, 0x21 | E));
+            Row(3.4f, Ky("Caps", "Caps", 1.75f, 0x14), Ky("A", "A", 1, 0x41), Ky("S", "S", 1, 0x53), Ky("D", "D", 1, 0x44), Ky("F", "F", 1, 0x46), Ky("G", "G", 1, 0x47), Ky("H", "H", 1, 0x48), Ky("J", "J", 1, 0x4A),
+                Ky("K", "K", 1, 0x4B), Ky("L", "L", 1, 0x4C), Ky(";", ";", 1, 0xBA), Ky("'", "'", 1, 0xDE), Ky("Enter", "Enter", 2.25f, 0x0D), Ky("PgDn", "PgDn", 1, 0x22 | E));
+            Row(4.4f, Ky("LShift", "Shift", 2.25f, 0xA0, 0x10), Ky("Z", "Z", 1, 0x5A), Ky("X", "X", 1, 0x58), Ky("C", "C", 1, 0x43), Ky("V", "V", 1, 0x56), Ky("B", "B", 1, 0x42), Ky("N", "N", 1, 0x4E), Ky("M", "M", 1, 0x4D),
+                Ky(",", ",", 1, 0xBC), Ky(".", ".", 1, 0xBE), Ky("/", "/", 1, 0xBF), Ky("RShift", "Shift", 1.75f, 0xA1, 0xA1 | E), Ky("Up", "↑", 1, 0x26 | E), Ky("End", "End", 1, 0x23 | E));
+            Row(5.4f, Ky("LCtrl", "Ctrl", 1.25f, 0xA2, 0x11), Ky("Fn", "Fn", 1, 0xFFF), Ky("LWin", "Win", 1.25f, 0x5B | E, 0x5B), Ky("LAlt", "Alt", 1.25f, 0xA4, 0x12), Ky("Space", "", 5.75f, 0x20),
+                Ky("RAlt", "Alt", 1.25f, 0xA5 | E, 0xA5), Ky("RCtrl", "Ctrl", 1.25f, 0xA3 | E, 0xA3), Ky("Left", "←", 1, 0x25 | E), Ky("Down", "↓", 1, 0x28 | E), Ky("Right", "→", 1, 0x27 | E));
         }
 
         // ---------- layout: standard full-size keyboard, units of one key ----------
@@ -115,8 +142,8 @@ namespace KPSH
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            float u = Math.Min((Width - 4) / 23f, (Height - 4) / 6.5f);
-            float ox = (Width - 23f * u) / 2f, oy = 2;
+            float u = Math.Min((Width - 4) / units, (Height - 4) / 6.5f);
+            float ox = (Width - units * u) / 2f, oy = 2;
             var hints = HintedKeys();
             float labelPt = Math.Max(7f, u * 0.26f), newPt = Math.Max(7f, u * 0.24f);
             using (var sf = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.None })
@@ -209,7 +236,7 @@ namespace KPSH
             hover = over; Invalidate();
             if (over == null) { tip.Hide(this); return; }
             KeyMeaning m; meanings.TryGetValue(over, out m);
-            string text = m != null ? m.Description : "Standard key (unchanged).";
+            string text = m != null ? m.Description : over == "Fn" ? "Handled inside the keyboard: Windows and this app do not see it." : "Standard key (unchanged).";
             tip.Show(over + ": " + text, this, e.X + 14, e.Y + 18, 6000);
         }
 

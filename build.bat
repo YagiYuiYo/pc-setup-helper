@@ -11,7 +11,7 @@ rem The address feedback goes to (docs\FEEDBACK-SETUP.md). Not in the repository
 set "FORM="
 if exist feedback-form.txt (set "FORM=/resource:feedback-form.txt,feedback-form.txt") else echo No feedback-form.txt: this build will not send feedback or crash reports.
 echo Building PC Setup Helper...
-"%CSC%" /nologo /target:winexe /optimize+ /win32icon:assets\app.ico /out:"%APP%" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll /reference:Microsoft.VisualBasic.dll %FORM% /recurse:src\*.cs > build-log.txt 2>&1
+"%CSC%" /nologo /target:winexe /optimize+ /win32icon:assets\app.ico /out:"%APP%" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Xml.dll /reference:System.Xml.Linq.dll /reference:System.Web.Extensions.dll /reference:Microsoft.VisualBasic.dll %FORM% /recurse:src\*.cs > build-log.txt 2>&1
 if errorlevel 1 goto failed
 echo Building the installer...
 rem The files the installer carries. Add new scripts\*.ps1 and rules\* files here (a test checks it). Never add data\, logs\ or input-methods-backup.json.

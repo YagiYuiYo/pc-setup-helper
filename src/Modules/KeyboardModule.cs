@@ -140,10 +140,18 @@ namespace KPSH
 
             p.Live(() => Enabled ? "The remaps are on." : "The remaps are off. The purple and grey keys below show what they would do.", () => Enabled ? Theme.Good : Theme.Muted);
             p.Section("Your keyboard");
-            var kv = new KeyboardView(Meanings(), AllHotkeys());
+            string shape = Settings.Get("keyboard.layout", "");
+            var kv = new KeyboardView(Meanings(), AllHotkeys(), shape == "laptop" || (shape == "" && DeviceScan.IsLaptop));
+            var pick = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.Body, Width = 220, Margin = new Padding(0, 2, 0, 8), AccessibleName = "Keyboard shape" };
+            pick.Items.Add("Full-size keyboard"); pick.Items.Add("Laptop keyboard"); pick.SelectedIndex = kv.Laptop ? 1 : 0;
+            pick.MouseWheel += (s, e) => { ((HandledMouseEventArgs)e).Handled = true; };   // scrolling the page must not change it
+            p.Panel.Controls.Add(pick);
             p.Full(kv);
-            p.Panel.Resize += delegate { kv.Height = Math.Max(240, Math.Min(420, (int)(kv.Width / 23f * 6.5f) + 6)); };
-            kv.Height = 300;
+            var missing = p.Note("Scroll Lock, Pause and Menu are not on most laptop keyboards. Their remaps work with an external keyboard, or through Fn if your laptop offers these keys there.");
+            Action shapeChanged = () => { kv.Height = kv.HeightFor(kv.Width); missing.Visible = kv.Laptop; };
+            pick.SelectedIndexChanged += delegate { kv.Laptop = pick.SelectedIndex == 1; Settings.Set("keyboard.layout", kv.Laptop ? "laptop" : "full"); shapeChanged(); };
+            p.Panel.Resize += delegate { shapeChanged(); };
+            shapeChanged();
 
             var legend = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 4, 0, 6) };
             legend.Controls.Add(Swatch(Theme.AccentLight, Theme.Accent, "New job (this app)"));

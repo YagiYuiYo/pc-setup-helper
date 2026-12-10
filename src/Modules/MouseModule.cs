@@ -13,18 +13,18 @@ namespace KPSH
         public override string Glyph { get { return ""; } }
 
         const byte VK_PRIOR = 0x21, VK_NEXT = 0x22;
-        bool side, activate, wheelFilter; int wheelMs;
+        bool side, activate, wheelFilter;
+        readonly WheelFilter wheel = new WheelFilter();
         readonly bool[] xSwallowed = new bool[3];
         readonly Timer repeat = new Timer();
         byte repeatVk;
-        int lastDir; uint lastTime; bool pendingReverse; int blocked;
 
         protected override void OnInit()
         {
             side = Settings.GetBool("mouse.sideButtons", true);
             activate = Settings.GetBool("mouse.bringToFront", true);
             wheelFilter = Settings.GetBool("mouse.wheelFilter", true);
-            wheelMs = Settings.GetInt("mouse.wheelFilterMs", 80);
+            wheel.WithinMs = Settings.GetInt("mouse.wheelFilterMs", 80);
             repeat.Tick += delegate { if (repeatVk != 0) { Hooks.Key(repeatVk, false); repeat.Interval = 90; } };
             Hooks.AddMouseHandler(OnMouse);
         }
@@ -52,21 +52,10 @@ namespace KPSH
             return true;
         }
 
-        // Wheel filter: a single tick in the opposite direction arriving within wheelMs of the last tick is sensor bounce.
-        // A real change of direction sends two or more ticks, so the second one always gets through.
         bool FilterWheel(Native.MSLL d)
         {
             if (!wheelFilter || (d.flags & 1) != 0) return false;          // ignore software-generated scrolls
-            int dir = Math.Sign((short)(d.mouseData >> 16));
-            if (dir == 0) return false;
-            if (lastDir == 0 || dir == lastDir) { lastDir = dir; lastTime = d.time; pendingReverse = false; return false; }
-            if (!pendingReverse && unchecked(d.time - lastTime) < (uint)wheelMs)
-            {
-                pendingReverse = true; blocked++;
-                return true;                                               // drop the stray tick
-            }
-            lastDir = dir; lastTime = d.time; pendingReverse = false;     // genuine reversal
-            return false;
+            return wheel.Drop((short)(d.mouseData >> 16), d.time);
         }
 
         void SidePress(int xb, Native.POINT pt)
@@ -128,7 +117,7 @@ namespace KPSH
 
         public override string Status
         {
-            get { return !Enabled ? "Off" : "Side buttons " + (side ? "on" : "off") + ", wheel filter " + (wheelFilter ? "on (" + blocked + " stray ticks blocked)" : "off"); }
+            get { return !Enabled ? "Off" : "Side buttons " + (side ? "on" : "off") + ", wheel filter " + (wheelFilter ? "on (" + wheel.Blocked + " stray ticks blocked)" : "off"); }
         }
 
         public override Control CreatePage()
@@ -145,16 +134,16 @@ namespace KPSH
             p.Note("If your mouse has its own app, leave buttons 4 and 5 on their default there (Back / Forward). This app turns those into Page Down / Page Up.");
 
             p.Section("Wheel filter");
-            p.Toggle("Remove stray reverse ticks", "A worn wheel sensor sometimes sends one tick the wrong way during fast scrolling. This drops those ticks.",
+            p.Toggle("Remove stray reverse ticks", "A worn wheel sensor sometimes sends one tick the wrong way during fast scrolling. This drops those ticks. Touchpads are left alone.",
                      wheelFilter, v => { wheelFilter = v; Settings.Set("mouse.wheelFilter", v); });
             var row = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 2, 0, 6) };
             row.Controls.Add(new Label { UseMnemonic = false, Text = "Ignore a reverse tick that comes within", Font = Theme.Body, AutoSize = true, Margin = new Padding(0, 6, 6, 0) });
-            var num = new NumericUpDown { Minimum = 30, Maximum = 200, Increment = 10, Value = Math.Max(30, Math.Min(200, wheelMs)), Width = 70, Font = Theme.Body };
-            num.ValueChanged += delegate { wheelMs = (int)num.Value; Settings.Set("mouse.wheelFilterMs", wheelMs); };
+            var num = new NumericUpDown { Minimum = 30, Maximum = 200, Increment = 10, Value = Math.Max(30, Math.Min(200, wheel.WithinMs)), Width = 70, Font = Theme.Body };
+            num.ValueChanged += delegate { wheel.WithinMs = (int)num.Value; Settings.Set("mouse.wheelFilterMs", wheel.WithinMs); };
             row.Controls.Add(num);
             row.Controls.Add(new Label { UseMnemonic = false, Text = "ms of the last tick (default 80).", Font = Theme.Body, AutoSize = true, Margin = new Padding(6, 6, 0, 0) });
             p.Panel.Controls.Add(row);
-            p.Live(() => "Stray ticks blocked since start: " + blocked, null);
+            p.Live(() => "Stray ticks blocked since start: " + wheel.Blocked, null);
             p.Note("Stray ticks come from dust or wear in the wheel's sensor. The filter hides them; cleaning the wheel with compressed air may also reduce it.");
 
             p.Section("Windows pointer settings");

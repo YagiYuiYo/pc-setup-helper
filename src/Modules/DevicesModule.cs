@@ -15,14 +15,6 @@ using System.Windows.Forms;
 
 namespace KPSH
 {
-    public class DeviceInfo
-    {
-        public string Key, Name, Type, Vendor, VidPid, Status, Driver;
-        public bool Problem;
-        public CatalogApp App;
-        public bool AppInstalled;
-    }
-
     /// <summary>An official vendor app, installed from the winget catalogue.</summary>
     public class CatalogApp
     {
@@ -34,13 +26,13 @@ namespace KPSH
     {
         public override string Id { get { return "devices"; } }
         public override string Title { get { return "Devices"; } }
-        public override string Summary { get { return "Every peripheral on this PC, updated live as you plug and unplug. Drivers come from Windows Update and vendor apps from the vendor's official package; nothing is installed without your yes."; } }
+        public override string Summary { get { return "What is plugged into this PC and what is built in, updated live. Drivers come from Windows Update and vendor apps from the vendor's official package; nothing is installed without your yes."; } }
         public override string Glyph { get { return ""; } }
 
         // ---------- vendor knowledge ----------
         static readonly Dictionary<string, string> Vendors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
             {"046D","Logitech"},{"1532","Razer"},{"1B1C","Corsair"},{"1038","SteelSeries"},{"0B05","ASUS"},{"045E","Microsoft"},{"054C","Sony"},
-            {"0951","Kingston / HyperX"},{"03F0","HP"},{"413C","Dell"},{"17EF","Lenovo"},{"05AC","Apple"},{"04E8","Samsung"},{"046A","Cherry"},
+            {"0951","HyperX"},{"03F0","HP"},{"413C","Dell"},{"17EF","Lenovo"},{"05AC","Apple"},{"04E8","Samsung"},{"046A","Cherry"},
             {"093A","PixArt (mouse chip)"},{"0C45","Sonix (camera chip)"},{"0BDA","Realtek"},{"8087","Intel"},{"13D3","AzureWave (wireless module)"},
             {"0E8D","MediaTek"},{"0FD9","Elgato"},{"0B0E","Jabra"},{"056A","Wacom"},{"04D9","Holtek (keyboard chip)"},{"1B3F","Generalplus"},
             {"258A","Sinowealth (mouse/keyboard chip)"},{"3434","Keychron"},{"0D8C","C-Media (audio chip)"},{"1A86","QinHeng (USB chip)"},{"2109","VIA Labs"}};
@@ -74,6 +66,8 @@ namespace KPSH
         ManagementEventWatcher watcher;
         System.Windows.Forms.Timer debounce;
         bool track, suggest, scanning, scanFailed, firstScan = true;
+        DateTime quietUntil = DateTime.MinValue;
+        List<BatteryHealth> battery;   // null until read
         string driverStatus = "Not checked yet.";
         public event Action Changed;
         string DeviceLog { get { return Path.Combine(Paths.LogDir, "devices.log"); } }
@@ -92,6 +86,7 @@ namespace KPSH
         {
             Headset.Start();
             Scan();
+            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPower;
             try
             {
                 watcher = new ManagementEventWatcher(new WqlEventQuery("SELECT * FROM Win32_DeviceChangeEvent WHERE EventType = 2 OR EventType = 3"));
@@ -104,6 +99,7 @@ namespace KPSH
         protected override void OnDisable()
         {
             Headset.Stop();
+            Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPower;
             if (watcher != null) { try { watcher.Stop(); watcher.Dispose(); } catch { } watcher = null; }
         }
 
@@ -137,13 +133,9 @@ namespace KPSH
             var newKeys = new HashSet<string>(found.Select(d => d.Key));
             if (!firstScan)
             {
-                foreach (var d in found.Where(d => !oldKeys.Contains(d.Key)))
-                {
-                    Event("Connected: " + d.Name + " (" + d.Type + ")");
-                    if (suggest && d.App != null && !d.AppInstalled)
-                        App.Notify(d.Name + " connected. Its official app, " + d.App.Name + ", can be installed from the Devices page.");
-                    else App.Notify("Connected: " + d.Name);
-                }
+                var added = found.Where(d => !oldKeys.Contains(d.Key)).ToList();
+                foreach (var d in added) Event("Connected: " + d.Name + " (" + d.Type + ")");
+                if (added.Count > 0 && DateTime.Now > quietUntil) App.Notify(Notice(added, suggest));
                 foreach (var d in devices.Where(d => !newKeys.Contains(d.Key))) Event("Disconnected: " + d.Name);
             }
             else
@@ -162,6 +154,21 @@ namespace KPSH
             App.RaiseStatusChanged();
         }
 
+        /// <summary>One notice for everything that came at once: a dock brings a screen, a network port and more.</summary>
+        public static string Notice(List<DeviceInfo> added, bool suggestApps)
+        {
+            var apps = suggestApps ? added.Where(d => d.App != null && !d.AppInstalled).Select(d => d.App.Name).Distinct().ToList() : new List<string>();
+            string text = added.Count == 1 ? "Connected: " + added[0].Name + "." :
+                          "Connected " + added.Count + " devices: " + string.Join(", ", added.Take(3).Select(d => d.Name).ToArray()) + (added.Count > 3 ? " and " + (added.Count - 3) + " more." : ".");
+            return apps.Count == 0 ? text : text + (apps.Count == 1 ? " The official app " + apps[0] + " can be installed from the Devices page." : " " + apps.Count + " official apps can be installed from the Devices page.");
+        }
+
+        // Waking up, Windows reconnects everything: that goes into the log, not into notices.
+        void OnPower(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+        {
+            if (e.Mode == Microsoft.Win32.PowerModes.Resume) App.OnUi(() => quietUntil = DateTime.Now.AddMinutes(1));
+        }
+
         void Event(string text)
         {
             string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + text;
@@ -172,111 +179,15 @@ namespace KPSH
 
         static List<DeviceInfo> Inventory()
         {
-            var all = new List<ManagementObject>();
-            using (var s = new ManagementObjectSearcher("SELECT Name, DeviceID, PNPClass, Manufacturer, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE Present = TRUE"))
-                foreach (ManagementObject o in s.Get()) all.Add(o);
-
-            var classesByVidPid = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-            var rx = new Regex(@"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})", RegexOptions.IgnoreCase);
-            foreach (var o in all)
-            {
-                var m = rx.Match(Str(o["DeviceID"])); if (!m.Success) continue;
-                string k = m.Groups[1].Value + ":" + m.Groups[2].Value;
-                HashSet<string> set; if (!classesByVidPid.TryGetValue(k, out set)) classesByVidPid[k] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                set.Add(Str(o["PNPClass"]));
-            }
-
-            var monitorNames = MonitorNames();
+            var list = DeviceScan.Build(DeviceScan.Read());
             var installed = InstalledProgramNames();
-            var list = new List<DeviceInfo>();
-            var usbRoot = new Regex(@"^USB\\VID_([0-9A-F]{4})&PID_([0-9A-F]{4})\\", RegexOptions.IgnoreCase);
-            foreach (var o in all)
+            foreach (var d in list.Where(d => d.VidPid.Length > 0))
             {
-                string id = Str(o["DeviceID"]), cls = Str(o["PNPClass"]), name = Str(o["Name"]);
-                int err = Convert.ToInt32(o["ConfigManagerErrorCode"] ?? 0);
-                DeviceInfo d = null;
-                var m = usbRoot.Match(id);
-                if (m.Success && !Regex.IsMatch(name, @"(?i)hub|host controller"))
-                {
-                    string vid = m.Groups[1].Value.ToUpper(), pid = m.Groups[2].Value.ToUpper();
-                    string bus = BusName(o);
-                    HashSet<string> classes; classesByVidPid.TryGetValue(vid + ":" + pid, out classes);
-                    d = new DeviceInfo { Key = id, Name = string.IsNullOrEmpty(bus) ? name : bus, VidPid = vid + ":" + pid, Type = TypeOf(classes, cls) };
-                    string v; d.Vendor = Vendors.TryGetValue(vid, out v) ? v : "Vendor " + vid;
-                    d.App = AppFor(vid, d.Name);
-                }
-                else if (Regex.IsMatch(id, @"^(BTHENUM\\DEV_|BTHLE\\DEV_)", RegexOptions.IgnoreCase))
-                    d = new DeviceInfo { Key = id, Name = name, Type = "Bluetooth device", Vendor = "", VidPid = "" };
-                else if (cls == "Monitor")
-                {
-                    string friendly; monitorNames.TryGetValue(id.ToUpper(), out friendly);
-                    d = new DeviceInfo { Key = id, Name = string.IsNullOrEmpty(friendly) ? name : friendly, Type = "Monitor", Vendor = id.Split('\\').Length > 1 ? id.Split('\\')[1].Substring(0, Math.Min(3, id.Split('\\')[1].Length)) : "", VidPid = "" };
-                }
-                if (d == null) continue;
-                d.Problem = err != 0;
-                d.Status = err == 0 ? "Working" : "Problem (code " + err + ")";
-                d.Driver = DriverOf(id);
+                string vid = d.VidPid.Substring(0, 4), v; d.Vendor = Vendors.TryGetValue(vid, out v) ? v : "Vendor " + vid;
+                d.App = AppFor(vid, d.Name);
                 if (d.App != null) d.AppInstalled = installed.Any(n => n.IndexOf(d.App.DetectName, StringComparison.OrdinalIgnoreCase) >= 0);
-                list.Add(d);
             }
-            return list.OrderBy(x => x.Type).ThenBy(x => x.Name).ToList();
-        }
-
-        static string TypeOf(HashSet<string> classes, string own)
-        {
-            if (classes == null) return own;
-            if (classes.Contains("Camera") || classes.Contains("Image")) return "Camera";
-            if (classes.Contains("Mouse")) return classes.Contains("Keyboard") ? "Mouse (with keys)" : "Mouse";
-            if (classes.Contains("Keyboard")) return "Keyboard";
-            if (classes.Contains("Bluetooth")) return "Bluetooth adapter";
-            if (classes.Contains("MEDIA") || classes.Contains("AudioEndpoint")) return "Audio";
-            if (classes.Contains("DiskDrive")) return "Storage";
-            if (classes.Contains("Net")) return "Network";
-            if (classes.Contains("HIDClass")) return "Input / control device";
-            return string.IsNullOrEmpty(own) ? "USB device" : own;
-        }
-
-        static string BusName(ManagementObject o)
-        {
-            try
-            {
-                var inp = o.GetMethodParameters("GetDeviceProperties");
-                inp["devicePropertyKeys"] = new[] { "DEVPKEY_Device_BusReportedDeviceDesc" };
-                var outp = o.InvokeMethod("GetDeviceProperties", inp, null);
-                var arr = outp["deviceProperties"] as ManagementBaseObject[];
-                if (arr != null && arr.Length > 0 && arr[0]["Data"] != null) return Convert.ToString(arr[0]["Data"]).Trim();
-            }
-            catch { }
-            return null;
-        }
-
-        static string DriverOf(string deviceId)
-        {
-            try
-            {
-                using (var s = new ManagementObjectSearcher("SELECT DriverProviderName, DriverVersion FROM Win32_PnPSignedDriver WHERE DeviceID = '" + deviceId.Replace("\\", "\\\\").Replace("'", "\\'") + "'"))
-                    foreach (ManagementObject o in s.Get()) return Str(o["DriverProviderName"]) + " " + Str(o["DriverVersion"]);
-            }
-            catch { }
-            return "";
-        }
-
-        static Dictionary<string, string> MonitorNames()
-        {
-            var map = new Dictionary<string, string>();
-            try
-            {
-                using (var s = new ManagementObjectSearcher(@"root\wmi", "SELECT InstanceName, UserFriendlyName FROM WmiMonitorID"))
-                    foreach (ManagementObject o in s.Get())
-                    {
-                        var chars = o["UserFriendlyName"] as ushort[]; if (chars == null) continue;
-                        string n = new string(chars.Where(c => c != 0).Select(c => (char)c).ToArray());
-                        string inst = Str(o["InstanceName"]); int cut = inst.LastIndexOf('_');
-                        map[(cut > 0 ? inst.Substring(0, cut) : inst).ToUpper()] = n;
-                    }
-            }
-            catch { }
-            return map;
+            return list;
         }
 
         public static List<string> InstalledProgramNames()
@@ -392,7 +303,7 @@ namespace KPSH
                 if (!Enabled) return "Off";
                 if (firstScan) return scanFailed ? "The scan failed. Press Scan again on the Devices page." : "Looking for devices...";
                 int problems = devices.Count(d => d.Problem), apps = devices.Count(d => d.App != null && !d.AppInstalled);
-                return devices.Count + " devices" + (problems > 0 ? ", " + problems + " with a problem" : ", all working") + (apps > 0 ? ", " + apps + " official app(s) available" : "") + (track ? ", watching plug/unplug" : "");
+                return devices.Count + " devices" + (problems > 0 ? ", " + problems + " with a problem" : ", all working") + (apps > 0 ? ", " + apps + " official app(s) available" : "") + (BatteryInfo.Present ? ", battery " + BatteryInfo.Charge + " %" : "") + (track ? ", watching plug/unplug" : "");
             }
         }
 
@@ -400,8 +311,30 @@ namespace KPSH
         {
             var tabs = new SubTabs();
             tabs.Add("Devices", DevicesPage);
+            if (BatteryInfo.Present) tabs.Add("Battery", BatteryPage);
             tabs.Add("Headset", HeadsetPage);
             return tabs;
+        }
+
+        Control BatteryPage()
+        {
+            var p = new PageBuilder();
+            p.Header("Battery", "How full it is, and how much it has worn. The app only reads this.");
+            p.Section("Now");
+            p.Live(() => BatteryInfo.ChargeText, () => BatteryInfo.Charge <= 20 && BatteryInfo.OnBattery ? Theme.Warn : Theme.Good);
+            p.Section("Wear");
+            p.Live(() => BatteryInfo.HealthText(battery), () => battery != null && battery.Any(b => b.Percent >= 0 && b.Percent < 60) ? Theme.Warn : Theme.Text);
+            p.Note("A battery holds less as it ages. Keeping it between 20 % and 80 % slows that down; many laptop makers' own apps have a charge limit for it.");
+            p.Buttons("Read again", (Action)ReadBattery, "Open Windows battery settings", (Action)(() => Process.Start("ms-settings:batterysaver")));
+            ReadBattery();
+            return p.Panel;
+        }
+
+        void ReadBattery()
+        {
+            battery = null;
+            var t = new Thread(() => { var b = BatteryInfo.Read(); App.OnUi(() => battery = b); });
+            t.IsBackground = true; t.Start();
         }
 
         Control HeadsetPage()
@@ -456,12 +389,20 @@ namespace KPSH
             var p = new PageBuilder();
             p.Header(Title, Summary);
             p.Toggle("Devices helper", "Scans when the app starts and keeps the list current.", Enabled, v => Enabled = v);
-            p.Toggle("Follow plug / unplug", "Updates the list and shows a notice when a device is connected or removed.", track, v => { track = v; Settings.Set("devices.track", v); });
+            p.Toggle("Follow plug / unplug", "Updates the list when something is connected or removed, and shows a notice for what is new.", track, v => { track = v; Settings.Set("devices.track", v); });
             p.Toggle("Offer official apps for new devices", "When a device with an official app is connected, the notice says so. Nothing is installed without your yes.", suggest, v => { suggest = v; Settings.Set("devices.suggestApps", v); });
 
-            p.Section("Connected devices");
-            var lv = p.Table(new[] { "Device", "Type", "Vendor", "Status", "Driver", "Official app" }, new[] { 200, 140, 150, 80, 175, 170 }, 320, 0);
-            lv.MultiSelect = false;
+            p.Section("Devices on this PC");
+            var lv = p.Table(new[] { "Device", "Type", "Vendor", "Status", "Driver", "Official app" }, new[] { 280, 122, 85, 65, 172, 158 }, 420, 0);
+            lv.Resize += delegate
+            {
+                int driver = lv.ClientSize.Width < 830 ? 0 : 172;   // small screens: names matter more, and the tooltip has the driver
+                if (lv.Columns[4].Width == driver) return;
+                lv.Columns[0].Width = Math.Max(120, lv.Columns[0].Width + lv.Columns[4].Width - driver); lv.Columns[4].Width = driver;
+            };
+            lv.MultiSelect = false; lv.ShowGroups = true;
+            var plugged = new ListViewGroup("Plugged in or connected"); var builtIn = new ListViewGroup("Built in");
+            lv.Groups.Add(plugged); lv.Groups.Add(builtIn);
             var action = new Label { UseMnemonic = false, Font = Theme.Bold, AutoSize = true, Margin = new Padding(0, 2, 0, 6) };
             Action fill = () =>
             {
@@ -469,7 +410,8 @@ namespace KPSH
                 foreach (var d in devices)
                 {
                     string app = d.App == null ? "-" : d.AppInstalled ? d.App.Name + " (installed)" : d.App.Name + " (available)";
-                    var it = new ListViewItem(new[] { d.Name, d.Type, d.Vendor + (d.VidPid.Length > 0 ? "  " + d.VidPid : ""), d.Status, d.Driver, app }) { Tag = d };
+                    var it = new ListViewItem(new[] { d.Name, d.Type, Regex.Replace(d.Vendor, @" \(.*\)$", ""), d.Problem ? "Problem" : d.Status, d.Driver.Replace("Advanced Micro Devices", "AMD").Replace("MediaTek, Inc.", "MediaTek"), app }, d.BuiltIn ? builtIn : plugged) { Tag = d };
+                    it.ToolTipText = d.Name + "\n" + (d.Vendor.Length > 0 ? d.Vendor + (d.VidPid.Length > 0 ? "  " + d.VidPid : "") + "\n" : "") + d.Status + (d.Driver.Length > 0 ? "\nDriver: " + d.Driver : "");
                     if (d.Problem) it.ForeColor = Theme.Bad; else if (d.App != null && !d.AppInstalled) it.ForeColor = Theme.Accent;
                     lv.Items.Add(it);
                 }
@@ -487,7 +429,7 @@ namespace KPSH
                           InstallApp(d, action);
                       }));
             p.Panel.Controls.Add(action);
-            p.Note("Purple = an official app is available. Red = Windows reports a problem with the device's driver. Devices without an app (most mice, keyboards, webcams) work with Windows' built-in drivers.");
+            p.Note("Purple = an official app is available. Red = Windows reports a problem with the device's driver. Point at a device to read everything about it. Devices without an app (most mice, keyboards, webcams) work with Windows' built-in drivers.");
 
             p.Section("Drivers");
             var drv = p.Live(() => driverStatus, () => driverUpdates.Count > 0 ? Theme.Warn : Theme.Text);
