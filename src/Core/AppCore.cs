@@ -16,6 +16,8 @@ namespace KPSH
         public static readonly string DataDir = Path.Combine(AppDir, "data");
         public static readonly string LogDir = Path.Combine(AppDir, "logs");
         public static readonly string ScriptDir = Path.Combine(AppDir, "scripts");
+        /// <summary>True when the exe sits in the source folder (built by build.bat), false for an installed copy.</summary>
+        public static readonly bool IsDevCopy = File.Exists(Path.Combine(AppDir, "build.bat")) && Directory.Exists(Path.Combine(AppDir, "src"));
         public static void Ensure() { Directory.CreateDirectory(DataDir); Directory.CreateDirectory(LogDir); }
     }
 
@@ -219,19 +221,26 @@ namespace KPSH
             }
         }
 
-        /// <summary>Removes the startup entries of the older stand-alone helpers this app replaces.</summary>
-        /// <summary>If the app starts with Windows, make the entry point at this copy of the exe (the folder may have moved).</summary>
+        /// <summary>If the app's folder was moved, make the startup entry follow it. An entry that points at another copy that
+        /// still exists is left alone, and the development copy never takes the entry over from the installed one.</summary>
         public static void Refresh()
         {
             using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey))
             {
                 var v = k == null ? null : k.GetValue(Name) as string;
-                if (v == null) return;
-                string want = "\"" + Application.ExecutablePath + "\" /tray";
-                if (!string.Equals(v, want, StringComparison.OrdinalIgnoreCase)) { Enabled = true; Log.Info("app", "startup entry updated to " + Application.ExecutablePath); }
+                if (v == null || !ShouldRepoint(v, Application.ExecutablePath, Paths.IsDevCopy)) return;
+                { Enabled = true; Log.Info("app", "startup entry updated to " + Application.ExecutablePath); }
             }
         }
 
+        public static bool ShouldRepoint(string entry, string exe, bool devCopy)
+        {
+            if (devCopy) return false;
+            string target = entry.StartsWith("\"") && entry.IndexOf('"', 1) > 0 ? entry.Substring(1, entry.IndexOf('"', 1) - 1) : entry;
+            return !string.Equals(target, exe, StringComparison.OrdinalIgnoreCase) && !File.Exists(target);
+        }
+
+        /// <summary>Removes the startup entries of the older stand-alone helpers this app replaces.</summary>
         public static void RemoveOldHelpers()
         {
             bool hadOldApp = false;

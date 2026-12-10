@@ -42,11 +42,15 @@ Safety rules the storage code keeps (proved by the tests, see [docs/ACCEPTANCE.m
 - Other apps' runtime data (for example Claude's folders) is never touched; old Store app versions are removed only when a newer version is installed.
 - Everything is logged in `logs\`, with undo information.
 
-## Quick start (personal edition)
+## Install (personal edition)
 
 1. Download or clone this repository.
-2. Double-click `build.bat` (uses the C# compiler built into Windows; nothing to install).
-3. Start `PC Setup Helper.exe`. It appears as a purple **PC** icon in the tray and starts with Windows.
+2. Double-click `build.bat` (uses the C# compiler built into Windows; nothing to install). It makes the app and `PC Setup Helper Setup.exe`.
+3. Run `PC Setup Helper Setup.exe`, choose a folder, and tick what you want: **desktop shortcut**, **Start menu shortcut**, **Start with Windows**.
+
+It installs for you only, without administrator permission. Run a newer setup to update: your settings and logs stay. To remove the app, use Windows Settings > Apps; the uninstaller asks whether to delete your settings and logs too.
+
+**Development copy:** `PC Setup Helper.exe` in the source folder also runs on its own, with its own `data\` and `logs\`. Its window says "(development copy)", and it never changes the installed copy's start with Windows. Only one copy runs at a time: exit the installed one from its tray icon before testing.
 
 ## Repository layout
 
@@ -63,7 +67,8 @@ tests/                  console test runner and made-up fixtures (run tests\run-
 scripts/                PowerShell helpers used by modules
 assets/                 icon
 docs/                   feasibility study, roadmap, decisions, development log
-build.bat               one-click build
+installer/              the setup program and uninstaller
+build.bat               one-click build of the app and its installer
 ```
 
 ## Tests

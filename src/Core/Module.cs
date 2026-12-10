@@ -53,9 +53,11 @@ namespace KPSH
 
     public static class App
     {
-        public const string Name = "PC Setup Helper";
-        public const string Developer = "Katherina X. Kexin";
-        public const string Version = "0.2.0-dev";
+        public const string Name = AppInfo.Name;
+        public const string Developer = AppInfo.Developer;
+        public const string Version = AppInfo.Version;
+        /// <summary>Window and tray title: says so when this is the development copy.</summary>
+        public static readonly string Title = Name + (Paths.IsDevCopy ? " (development copy)" : "");
         public static readonly List<ModuleBase> Modules = new List<ModuleBase>();
         public static NotifyIcon Tray;
         public static Control Ui;                 // used to run code on the UI thread

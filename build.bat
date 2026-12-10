@@ -3,10 +3,27 @@ setlocal
 cd /d "%~dp0"
 set "CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if not exist "%CSC%" set "CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe"
-tasklist /FI "IMAGENAME eq PC Setup Helper.exe" 2>nul | find /I "PC Setup Helper" >nul
-if not errorlevel 1 (echo The app is running. Exit it from its tray icon first, then run build.bat again. & pause & exit /b 1)
+set "APP=PC Setup Helper.exe"
+set "SETUP=PC Setup Helper Setup.exe"
+rem Only this folder's copy matters: an installed copy elsewhere may keep running while you build.
+if exist "%APP%" ((call ) >>"%APP%") 2>nul || (echo This folder's copy of the app is running. Exit it from its tray icon first, then run build.bat again. & pause & exit /b 1)
 echo Building PC Setup Helper...
-"%CSC%" /nologo /target:winexe /optimize+ /win32icon:assets\app.ico /out:"PC Setup Helper.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll /recurse:src\*.cs > build-log.txt 2>&1
-if errorlevel 1 (type build-log.txt & echo. & echo BUILD FAILED - details in build-log.txt & pause & exit /b 1)
-echo Build OK: "PC Setup Helper.exe"
+"%CSC%" /nologo /target:winexe /optimize+ /win32icon:assets\app.ico /out:"%APP%" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll /recurse:src\*.cs > build-log.txt 2>&1
+if errorlevel 1 goto failed
+echo Building the installer...
+rem The files the installer carries. Add new scripts\*.ps1 and rules\* files here (a test checks it). Never add data\, logs\ or input-methods-backup.json.
+set PAYLOAD=/resource:"%APP%","payload/%APP%"
+set PAYLOAD=%PAYLOAD% /resource:LICENSE,payload/LICENSE
+set PAYLOAD=%PAYLOAD% /resource:README.md,payload/README.md
+set PAYLOAD=%PAYLOAD% /resource:rules\storage-rules.json,payload/rules/storage-rules.json
+set PAYLOAD=%PAYLOAD% /resource:scripts\input-methods.ps1,payload/scripts/input-methods.ps1
+set PAYLOAD=%PAYLOAD% /resource:scripts\install-driver-updates.ps1,payload/scripts/install-driver-updates.ps1
+set PAYLOAD=%PAYLOAD% /resource:scripts\storage-admin-details.ps1,payload/scripts/storage-admin-details.ps1
+"%CSC%" /nologo /target:winexe /optimize+ /win32icon:assets\app.ico /out:"%SETUP%" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll %PAYLOAD% installer\*.cs src\Core\AppInfo.cs >> build-log.txt 2>&1
+if errorlevel 1 goto failed
+echo Build OK: "%APP%" and "%SETUP%"
 timeout /t 3 >nul
+exit /b 0
+
+:failed
+type build-log.txt & echo. & echo BUILD FAILED - details in build-log.txt & pause & exit /b 1

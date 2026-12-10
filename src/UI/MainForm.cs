@@ -17,7 +17,7 @@ namespace KPSH
 
         public MainForm()
         {
-            Text = App.Name; Font = Theme.Body; BackColor = Theme.Page;
+            Text = App.Title; Font = Theme.Body; BackColor = Theme.Page;
             Size = new Size(1240, 820); MinimumSize = new Size(1000, 660); StartPosition = FormStartPosition.CenterScreen;
             Icon = AppIcon.Make(Theme.Accent);
 
@@ -27,7 +27,7 @@ namespace KPSH
 
             var title = new Label { UseMnemonic = false, Text = "PC Setup Helper", Font = new Font("Segoe UI Semibold", 15f), ForeColor = Theme.Accent,
                                     Dock = DockStyle.Top, Height = 58, Padding = new Padding(8, 20, 0, 0) };
-            var by = new Label { UseMnemonic = false, Text = "by " + App.Developer, Font = Theme.Small, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 30, Padding = new Padding(10, 0, 0, 8) };
+            var by = new Label { UseMnemonic = false, Text = Paths.IsDevCopy ? "Development copy" : "by " + App.Developer, Font = Theme.Small, ForeColor = Theme.Muted, Dock = DockStyle.Top, Height = 30, Padding = new Padding(10, 0, 0, 8) };
             var list = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
             nav.Controls.Add(list); nav.Controls.Add(by); nav.Controls.Add(title);
 
@@ -110,12 +110,14 @@ namespace KPSH
         {
             var p = new PageBuilder();
             p.Header("Settings & logs", "How the app starts, where its files are, and what it has been doing.");
-            p.Toggle("Start with Windows", "Recommended: the side buttons, key remaps, camera lock and Sogou guard only work while the app runs.", Startup.Enabled, v => Startup.Enabled = v);
+            if (Paths.IsDevCopy) p.Note("This is the development copy. It never changes 'Start with Windows': that belongs to the installed copy.");
+            else p.Toggle("Start with Windows", "Recommended: the side buttons, key remaps, camera lock and Sogou guard only work while the app runs.", Startup.Enabled, v => Startup.Enabled = v);
             p.Buttons("Open app folder", (Action)(() => Process.Start("explorer.exe", "\"" + Paths.AppDir + "\"")),
                       "Open log file", (Action)(() => Process.Start("notepad.exe", "\"" + Path.Combine(Paths.LogDir, "app.log") + "\"")),
                       "Exit the app", (Action)(() => ExitApp()));
-            p.Section("Make it yours");
-            p.Note("Everything is in the app folder: src\\ holds the readable source (one file per page in src\\Modules), build.bat rebuilds the program after you change something, " +
+            p.Section(Paths.IsDevCopy ? "Make it yours" : "Your files");
+            if (!Paths.IsDevCopy) p.Note("data\\settings.ini stores your choices, and logs\\ keeps the activity log and the Sogou attempt log. Both are in the app folder and stay when you update the app.");
+            else p.Note("Everything is in the app folder: src\\ holds the readable source (one file per page in src\\Modules), build.bat rebuilds the program after you change something, " +
                    "data\\settings.ini stores your choices, logs\\ keeps the activity log and the Sogou attempt log. See '+ Your next module' to add a feature.");
             p.Section("Recent activity");
             var box = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Height = 300, Font = new Font("Consolas", 9f), BackColor = Theme.Card };

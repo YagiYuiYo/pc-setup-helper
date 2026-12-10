@@ -16,8 +16,16 @@ namespace KPSH
             bool first;
             using (var mutex = new Mutex(true, "PCSetupHelper_SingleInstance", out first))
             using (var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "PCSetupHelper_Show"))
+            using (var exitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, AppInfo.ExitSignal))   // set by the installer
             {
-                if (!first) { showSignal.Set(); return; }       // already running: bring its window up instead
+                if (!first)
+                {
+                    string other = OtherCopy();
+                    if (other == null) showSignal.Set();       // already running: bring its window up instead
+                    else if (!Tray(args))
+                        MessageBox.Show("Another copy of PC Setup Helper is running from\r\n" + other + "\r\n\r\nOnly one can run at a time. Exit it first (right-click its tray icon > Exit), then start this copy again.", App.Title);
+                    return;
+                }
 
                 Native.SetProcessDPIAware();
                 Application.EnableVisualStyles();
@@ -27,10 +35,9 @@ namespace KPSH
 
                 App.Ui = new Control(); App.Ui.CreateControl(); var h = App.Ui.Handle;
 
-                // First run: replace the older stand-alone helpers and start with Windows.
+                // Replace the older stand-alone helpers. Starting with Windows is the owner's choice (installer or Settings & logs).
                 Startup.RemoveOldHelpers();
                 Startup.Refresh();
-                if (!Settings.GetBool("app.initialized", false)) { Startup.Enabled = true; Settings.Set("app.initialized", true); }
 
                 // ===== MODULES (order = order in the menu). Add your own here. =====
                 App.Modules.Add(new CameraModule());
@@ -40,7 +47,7 @@ namespace KPSH
                 App.Modules.Add(new DevicesModule());
                 App.Modules.Add(new StorageModule());
                 App.Modules.Add(new SogouGuardModule());
-                App.Modules.Add(new TemplateModule());
+                if (Paths.IsDevCopy) App.Modules.Add(new TemplateModule());   // how to add a module: needs the source
                 // ===================================================================
 
                 Hooks.Start();
@@ -52,16 +59,27 @@ namespace KPSH
 
                 var waiter = new Thread(() => { while (true) { showSignal.WaitOne(); App.OnUi(() => form.ShowWindow()); } });
                 waiter.IsBackground = true; waiter.Start();
+                var exiter = new Thread(() => { exitSignal.WaitOne(); App.OnUi(Exit); });
+                exiter.IsBackground = true; exiter.Start();
 
-                bool tray = Array.Exists(args, a => a.Equals("/tray", StringComparison.OrdinalIgnoreCase));
-                if (!tray) form.Show();
+                if (!Tray(args)) form.Show();
                 Application.Run();
             }
         }
 
+        static bool Tray(string[] args) { return Array.Exists(args, a => a.Equals("/tray", StringComparison.OrdinalIgnoreCase)); }
+
+        /// <summary>The path of a running copy that is not this exe, or null.</summary>
+        static string OtherCopy()
+        {
+            foreach (var p in System.Diagnostics.Process.GetProcessesByName(AppInfo.Name))
+                try { string f = p.MainModule.FileName; if (!f.Equals(Application.ExecutablePath, StringComparison.OrdinalIgnoreCase)) return f; } catch { }
+            return null;
+        }
+
         static void SetupTray()
         {
-            var tray = new NotifyIcon { Icon = AppIcon.Make(Theme.Accent), Text = "PC Setup Helper", Visible = true };
+            var tray = new NotifyIcon { Icon = AppIcon.Make(Theme.Accent), Text = App.Title, Visible = true };
             var menu = new ContextMenuStrip();
             menu.Items.Add(new ToolStripMenuItem("Open PC Setup Helper", null, delegate { form.ShowWindow(); }) { Font = Theme.Bold });
             menu.Items.Add(new ToolStripSeparator());

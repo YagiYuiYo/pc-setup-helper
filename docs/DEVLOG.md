@@ -2,6 +2,17 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2026-12-10 — Installer, separate installed and development copies
+**Done**
+- `installer\`: per-user setup (folder, tick boxes for desktop and Start menu shortcuts and start with Windows, finish), update in place, uninstaller, entry in Windows' installed apps. Built by `build.bat` with the same `csc.exe`; the app's files are resources inside it. The app exits cleanly on a named event the installer sets.
+- The exe in the source folder knows it is the development copy (`Paths.IsDevCopy`) and leaves the startup entry alone.
+- Tested by `tests\SetupTests.cs` (temporary folder and test registry key) and by a full install, run and uninstall in a temporary folder.
+**Decided**
+- No administrator rights and no Program Files: the app keeps its settings beside itself, so the folder must be writable.
+- The uninstaller deletes only files listed in `installed.txt`, and refuses a list entry outside the app's folder.
+**Found**
+- `csc /resource` needs the file and the resource name quoted separately when they contain spaces.
+
 ## 2026-12-08 — Storage module, phases 3 to 6
 **Done**
 - Phase 3: a plan for this PC. Recommendation from habits (Prefetch, running apps, battery), escalation to the owner's free-space target, comparison with the presets, two-dot target slider, capacity gauge and drive map.

@@ -56,6 +56,9 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
   - **Undo a run**: pick a run from its journal; a dry run of the undo comes first. Moved folders are copied back, checked, and only then is the moved copy deleted; hibernation, page file, Windows Search, reserved storage and blocked files go back to their earlier settings. Deleted files cannot be brought back, and the undo says so.
   - Disabled buttons now look plainly unavailable.
 - **Storage** phase 6: an end-to-end acceptance test on a made-up PC checks each storage rule (dry run changes nothing, protected folders are never touched, nothing is deleted while it is the only copy, the plan frees what it says, undo brings moved data back exactly, no network calls). `docs\ACCEPTANCE.md` lists each rule with its proof and a short check to do once on the real PC. README now covers Devices and Storage, the tests, and the files the app keeps.
+- **Installer**: `build.bat` now also makes `PC Setup Helper Setup.exe`. Choose a folder (D: is suggested when there is one) and tick what you want: desktop shortcut, Start menu shortcut, start with Windows. No administrator permission needed. Running it again updates the app and keeps settings and logs; the app is listed in Windows' installed apps, and uninstalling asks before deleting settings and logs.
+- The copy built in the source folder is now marked "(development copy)" and keeps apart from the installed one: it never changes the start-with-Windows entry, has its own settings, and says so if another copy is already running. The "+ Your next module" page shows only there.
+- The app no longer turns on "Start with Windows" by itself at first run; it is a tick box in the installer and a switch in Settings & logs.
 - Permission ledger, safe cleaner (see docs/ROADMAP.md); log rotation for `logs/app.log`.
 
 ## [0.1.0] - 2026-12-07

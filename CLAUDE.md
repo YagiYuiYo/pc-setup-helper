@@ -22,13 +22,15 @@ src/Storage/            storage engine: Walker (file walk), Inventory (disks, pr
 rules/                  data files the app reads at run time (storage-rules.json); keep them valid - a test checks the shipped catalogue
 tests/                  console test runner and made-up fixtures; run tests\run-tests.bat (never put real scan data in fixtures)
 scripts/                PowerShell helpers the app runs
+installer/              SetupEngine.cs (files, shortcuts, registry; tested), SetupProgram.cs (wizard, uninstaller); files it packs are listed in build.bat
 docs/                   DEVLOG, FEASIBILITY, ROADMAP, decisions/ (ADRs)
 data/, logs/            per-PC settings and logs - gitignored, never commit
 ```
 
 ## Build and run
 - Target: Windows 10 22H2, .NET Framework 4.8. Language level **C# 5**: no string interpolation, `?.`, `nameof`, expression-bodied members or tuples.
-- On the PC: exit the running app (Settings & logs > Exit), run `build.bat`, check `build-log.txt` is empty, start `PC Setup Helper.exe`.
+- Two copies on the owner's PC: `D:\PC Setup Helper` is the installed one the owner uses; this folder is for development and testing only. They share one mutex, so only one runs at a time. After testing, start the installed copy again. Update the installed copy only with `PC Setup Helper Setup.exe` and only when the owner asks.
+- On the PC: exit this folder's copy if it is running, run `build.bat` (app and installer), check `build-log.txt` is empty, start `PC Setup Helper.exe`.
 - In a Linux/cloud session you can only compile-check:
   `mcs -target:winexe -langversion:5 -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.Management.dll -r:System.Web.Extensions.dll -recurse:'src/*.cs' -out:/tmp/check.exe`
   (needs `mono-mcs`, `libmono-system-management4.0-cil` and `libmono-system-web-extensions4.0-cil`). Say clearly that the app was not run or tested.
