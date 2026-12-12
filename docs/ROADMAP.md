@@ -12,6 +12,15 @@ Each phase ends with a review and the owner's go-ahead before the next starts.
 | 4. Alpha (v0.6–v0.9) | Driver status (Windows Update), official-app catalogue (top vendors via winget), safe cleaner with preview/undo, installer | Owner + 5 testers use it for 2 weeks, no data loss, no unwanted change |
 | 5. Beta → 1.0 | Code signing, auto-update, privacy policy, docs site, Microsoft Store listing | Zero open critical bugs; antivirus scans clean |
 
+## Next versions (2026-12-12)
+| Version | Contents | State |
+|---|---|---|
+| 1.2.0 | Mouse malfunction compensation: background check for a worn wheel or button, fixes (wheel filter, click debounce), "Check my mouse now" | Merged into `main`; not released yet |
+| not set | Simplified Chinese for the whole app | Planned; own branch when started |
+| not set | Laptop support: built-in parts, battery, touchpads, laptop keyboard | Waiting for a test on a real laptop (pull request #2) |
+
+A version number is given only when the work is ready to release.
+
 ## Engineering practice
 - **GitHub flow:** `main` always builds; work on short branches; pull request + review + green CI before merge.
 - **CI (GitHub Actions):** build, unit tests, static analysis on every push; signed release build on tags.
