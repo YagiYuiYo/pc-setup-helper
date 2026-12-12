@@ -2,6 +2,16 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2026-12-12 — Mouse buttons (for 1.1.0)
+**Done**
+- `ButtonMap.cs`: a choice for buttons 4 and 5, the middle button and a tilting wheel, keys you record yourself (F12 refused, keys other programs use are shown), and "Open my mouse's app" (Start menu shortcut of the connected mouse's maker, or one with "mouse" in its name).
+- The button settings fold away unless a mouse reports 5 buttons (raw input, `RIDI_DEVICEINFO`) or a side button was pressed.
+- The first press over a window that is not active clicks it once, then does the job: some windows ignore being brought forward.
+**Found**
+- Mouse apps can pass button presses on themselves; Windows marks those as made by software. Skipping every such press broke buttons 4 and 5, so only this app's own clicks (marked with `Hooks.Mark`) are skipped now.
+- A mouse app can also turn a side button into a key inside the mouse (here: Page Down / Page Up from the mouse's own keyboard part). Windows then never sees the button, and a key always goes to the active window. That was why paging never reached the window under the pointer. Fix: set the button back to Forward / Backward in the mouse's app; the Mouse page now says so.
+- The activity log records the first 40 presses after each start (button, window under the pointer, what happened), for cases like this. It stays on the PC: crash reports do not include the log.
+
 ## 2026-12-11 — Update check, release process, version 1.0.0
 **Done**
 - `src/Core/Updates.cs`: daily look at GitHub's latest published release, one notice per version (`updates.told`), download with SHA-256 check, then the normal installer. Feedback tested against the real form.

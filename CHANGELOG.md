@@ -3,6 +3,16 @@
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- **Mouse buttons:** choose what buttons 4 and 5, the middle button and a tilting wheel do: Page Down / Up, copy and paste, media and volume, switching windows, tabs, a double click, keys you choose yourself, or off. Buttons 4 and 5 keep Page Down / Page Up until you change them.
+- **Open my mouse's app** on the Mouse page starts the official app of the connected mouse, or offers to install it.
+### Changed
+- The button settings fold away when the mouse has no side buttons, and can be hidden or shown by choice.
+- A side button now wakes up the window under the pointer with a click, for windows that ignored it before. It can be switched off.
+- Button choices also work with mice whose own app passes the buttons on to Windows. If the mouse's app has turned a button into a key, the Mouse page says how to hand it back.
+- The activity log records the first 40 side-button presses after each start, to help find problems. It stays on the PC.
+### Fixed
+- The wheel filter no longer touches touchpads or free-spinning wheels, where it could swallow a quick change of direction.
 
 ## [1.0.0] - 2026-12-11
 The first published version.
