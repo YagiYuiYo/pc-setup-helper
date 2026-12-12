@@ -2,6 +2,17 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2026-12-12 — Mouse malfunction compensation
+**Done**
+- `MouseHealth.cs` (pure, tested with made-up mice): counts wheel jumps (a lone reverse notch with both gaps under 80 ms), double clicks (a press under 35 ms after letting go) and drag drops (the same after holding over 300 ms). Background check: a symptom at least 3 times and in 1 % of use; the 8-second check: once, since a healthy mouse never does it. Counts are saved per set of mice (VID and PID); another mouse starts a new check.
+- `ClickDebounce`: a release is held back 35 ms; a press inside that moment is the bounce and is swallowed. The held release is sent marked with `Hooks.Mark`, so nothing here acts on it again.
+- `MouseCompensation.cs`: the section on the Mouse page appears only when something was found or a fix is on. A finding from the background check brings one notice.
+**Decided**
+- The owner asked for nothing at all on the page for a healthy mouse except a permanent "Check my mouse now" button.
+- `Settings.UsedBefore` tells a PC where the app ran before (keeps the wheel filter on as in 1.x) from a new one (off until found). The choice is written once so it does not change at the next start.
+**Open**
+- Not yet seen on a mouse with a really worn switch; thresholds may need tuning.
+
 ## 2026-12-12 — Mouse sends keys instead of buttons (for 1.1.1)
 **Found**
 - After installing 1.1.0, buttons 4 and 5 did nothing for a while, then worked without any change in this app. The press log had no presses from 16:36 to 16:45: the mouse was on a profile of its own app that sends keys, and a key always goes to the active window. A read-only watcher then showed real XBUTTON presses, and this app's Page Down marked as its own.

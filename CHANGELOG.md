@@ -3,6 +3,11 @@
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- **Mouse malfunction compensation:** the app checks the mouse quietly while you use it, after installing and whenever another mouse is plugged in. It recognises a wheel that jumps one step the wrong way, a click that counts as two, and a held button that lets go by itself, and names the likely cause. The section on the Mouse page appears only when a problem is found, with a fix to turn on: the wheel filter or the new click debounce. Nothing changes until you turn a fix on.
+- **Check my mouse now** on the Mouse page: an 8-second check (scroll, then click a box 10 times) at any time.
+### Changed
+- The wheel filter is now one of the fixes. On a new PC it starts off until the check finds a jumping wheel; where the app was used before, it stays as it was.
 
 ## [1.1.1] - 2026-12-12
 Mouse buttons you choose yourself, and a warning when the mouse's own app has taken them. Includes everything in 1.1.0, which was not published.

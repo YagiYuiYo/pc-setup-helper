@@ -6,7 +6,7 @@ Instructions for Claude Code sessions working on this repository. Read before ch
 PC Setup Helper is a Windows tray app (WinForms, C#) that sets up and controls the owner's peripherals and keeps unwanted software out.
 Developed by **Katherina X. Kexin**. Licence: GPL-3.0. The GitHub repo is going public: treat every commit as published.
 
-Modules (one file each in `src/Modules/`): Camera (tabs: Focus, Image & exposure, Features; controls in `CameraImage.cs`), Mouse (button choices in `ButtonMap.cs`), Keyboard & hotkeys (tabs: Keyboard map, Windows hotkeys, App hotkeys, Live check), Input language, Devices (tabs: Devices, Headset), Storage (tabs: Overview, Plan, Folders & files, Programs & games, Windows space; engine in `src/Storage/`, cleanup rules in `rules/storage-rules.json`), Sogou guard, Template ("+ Your next module").
+Modules (one file each in `src/Modules/`): Camera (tabs: Focus, Image & exposure, Features; controls in `CameraImage.cs`), Mouse (button choices in `ButtonMap.cs`; malfunction check and fixes in `MouseHealth.cs` (tested) and `MouseCompensation.cs`), Keyboard & hotkeys (tabs: Keyboard map, Windows hotkeys, App hotkeys, Live check), Input language, Devices (tabs: Devices, Headset), Storage (tabs: Overview, Plan, Folders & files, Programs & games, Windows space; engine in `src/Storage/`, cleanup rules in `rules/storage-rules.json`), Sogou guard, Template ("+ Your next module").
 
 ## Layout
 ```

@@ -12,7 +12,7 @@
 
 | Area | Personal edition (today) | Universal edition (planned) |
 |---|---|---|
-| **Peripherals** | Webcam focus and image controls (exposure, white balance and more, kept after re-plugging), mouse buttons you assign yourself (Page Up / Down, media, keys you choose), wheel-bounce filter, key remaps, pointer settings | Detect every device at install and every plug / unplug afterwards; identify the vendor; download drivers and the vendor's official app from official sources and install them after one click of permission — the user never has to hunt for downloads |
+| **Peripherals** | Webcam focus and image controls (exposure, white balance and more, kept after re-plugging), mouse buttons you assign yourself (Page Up / Down, media, keys you choose), a check for a worn wheel or button with fixes (wheel filter, click debounce), key remaps, pointer settings | Detect every device at install and every plug / unplug afterwards; identify the vendor; download drivers and the vendor's official app from official sources and install them after one click of permission — the user never has to hunt for downloads |
 | **Hotkeys** | Interactive keyboard map that lights up as you press, full hotkey list, conflict check | Machine-wide hotkey inventory with owner detection and one-click conflict fixes |
 | **Input language** | English + Sogou, Ctrl+Shift switch, repair / undo | Language and IME manager |
 | **Protection** | Sogou guard: blocked install folders, install-attempt log | Permission ledger: every new program, startup entry, service, scheduled task, browser-setting change is caught, explained and reversible |
