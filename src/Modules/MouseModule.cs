@@ -24,6 +24,8 @@ namespace KPSH
         byte[] held; MouseBtn heldButton;   // keys held down by a button that repeats
         uint lastTilt; MouseBtn lastTiltButton;
         string lastPress = "No button pressed yet.";
+        readonly MouseKeyWatch keyWatch = new MouseKeyWatch();
+        string mouseKey;   // a key the mouse sent itself instead of a side button, once seen
         int reportedButtons; bool reportedTilt;
 
         protected override void OnInit()
@@ -43,6 +45,18 @@ namespace KPSH
             ButtonMap.Detect(out reportedButtons, out reportedTilt);
             repeat.Tick += delegate { if (held != null) { ButtonMap.KeyDown(held[held.Length - 1]); repeat.Interval = 90; } };
             Hooks.AddMouseHandler(OnMouse);
+            keyWatch.MouseSentKey += OnMouseSentKey;
+            App.OnUi(() => keyWatch.Start());
+        }
+
+        // The mouse's own app has turned a side button into a key: Windows never sees the button, so the choices here cannot work.
+        void OnMouseSentKey(string key)
+        {
+            if (!Enabled || mouseKey != null) return;
+            if (choice[MouseBtn.Back] == ButtonMap.Default && choice[MouseBtn.Forward] == ButtonMap.Default) return;   // nothing here to miss
+            mouseKey = key;
+            Log.Info(Id, "the mouse sent the key " + key + " itself: its own app has turned a side button into a key");
+            App.Notify("Your mouse sent " + key + " as a key, so the choices for buttons 4 and 5 cannot work. Open the Mouse page to see how to fix it.");
         }
 
         protected override void OnDisable() { ReleaseHeld(); }
@@ -387,6 +401,15 @@ namespace KPSH
                 p.Panel.Controls.Add(row);
             }
             p.Live(() => "Last button: " + lastPress, () => Theme.Text);
+            var warn = p.Note(""); warn.ForeColor = Theme.Bad; warn.Height = 0;
+            var warnTimer = new Timer { Interval = 1000 };
+            warnTimer.Tick += delegate
+            {
+                if (mouseKey == null || warn.Text.Length > 0) return;
+                warn.Text = "Your mouse itself sent the key " + mouseKey + ", so Windows never saw a side button. Its own app has set that button to a key. Press Open my mouse's app and set the side buttons back to Forward / Backward (in some apps: choose another profile).";
+                warn.Height = PageBuilder.MeasureHeight(warn.Text, Theme.Body, warn.Width);
+            };
+            warnTimer.Start(); warn.Disposed += delegate { warnTimer.Dispose(); };
             p.Note("If pressing a side button does not change this line, your mouse's own app has given that button another job (such as a key), so Windows never sees the button. Set it back to Forward / Backward in that app, and the choice here takes over.");
             p.Toggle("Bring the window under the pointer to the front first", "On: a button works in the window you point at, even when another window is active. Off: it works in the active window.",
                      activate, v => { activate = v; Settings.Set("mouse.bringToFront", v); });

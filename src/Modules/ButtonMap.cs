@@ -166,6 +166,24 @@ namespace KPSH
             for (int i = 0; i < times; i++) { Native.mouse_event(down, 0, 0, 0, Hooks.Mark); Native.mouse_event(up, 0, 0, 0, Hooks.Mark); }
         }
 
+        /// <summary>Keys a mouse's own app often puts on side buttons, by name; null for any other key.</summary>
+        public static string WatchedKey(int vk)
+        {
+            switch (vk) { case 0x22: return "Page Down"; case 0x21: return "Page Up"; case 0xA6: return "Browser Back"; case 0xA7: return "Browser Forward"; default: return null; }
+        }
+
+        static readonly Regex VidPid = new Regex(@"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})", RegexOptions.IgnoreCase);
+
+        /// <summary>True when a keyboard device is part of a connected mouse: the same maker and product number.</summary>
+        public static bool KeyFromMouse(string keyboardName, IEnumerable<string> mouseNames)
+        {
+            var k = VidPid.Match(keyboardName ?? "");
+            if (!k.Success) return false;   // virtual and built-in keyboards have no such number
+            string id = k.Value.ToUpperInvariant();
+            foreach (var m in mouseNames) { var mm = VidPid.Match(m ?? ""); if (mm.Success && mm.Value.ToUpperInvariant() == id) return true; }
+            return false;
+        }
+
         // ---------- what the mice report ----------
         [StructLayout(LayoutKind.Sequential)] struct RAWINPUTDEVICELIST { public IntPtr Device; public uint Type; }
         [DllImport("user32.dll", SetLastError = true)] static extern uint GetRawInputDeviceList([Out] RAWINPUTDEVICELIST[] list, ref uint count, uint size);

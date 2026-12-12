@@ -133,7 +133,7 @@ namespace KPSH
             return l;
         }
 
-        static int MeasureHeight(string text, Font f, int width)
+        public static int MeasureHeight(string text, Font f, int width)
         {
             return TextRenderer.MeasureText(text, f, new Size(Math.Max(100, width), 0), TextFormatFlags.WordBreak).Height + 4;
         }

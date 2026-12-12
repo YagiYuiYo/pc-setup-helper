@@ -62,6 +62,18 @@ namespace KPSH.Tests
             Assert.Equal(before, w.Blocked, "touchpads and free-spinning wheels are left alone");
         }
 
+        public static void TestKeysSentByTheMouse()
+        {
+            var mice = new[] { @"\\?\HID#VID_093A&PID_2533&MI_00#7&1a2b&0&0000#{378de44c-56ef-11d1-bc8c-00a0c91405dd}", @"\\?\HID#VID_1234&PID_0001#6&aa&0&0000#{378de44c}" };
+            Assert.True(ButtonMap.KeyFromMouse(@"\\?\HID#VID_093A&PID_2533&MI_01&Col02#7&3c4d&0&0001#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}", mice), "the keyboard part of a mouse is the mouse");
+            Assert.True(ButtonMap.KeyFromMouse(@"\\?\hid#vid_093a&pid_2533&mi_01&col02#x", mice), "letters in either case");
+            Assert.True(!ButtonMap.KeyFromMouse(@"\\?\HID#VID_046D&PID_C31C&MI_00#x", mice), "a separate keyboard is not");
+            Assert.True(!ButtonMap.KeyFromMouse(@"\\?\ACPI#MSF0001#4&1d&0#{884b96c3}", mice) && !ButtonMap.KeyFromMouse("", mice) && !ButtonMap.KeyFromMouse(null, mice), "built-in and unnamed keyboards are not");
+            Assert.True(!ButtonMap.KeyFromMouse(@"\\?\HID#VID_093A&PID_2533&MI_01#x", new string[0]), "no mouse connected");
+            Assert.Equal("Page Down", ButtonMap.WatchedKey(0x22), "Page Down is watched");
+            Assert.True(ButtonMap.WatchedKey(0x41) == null && ButtonMap.WatchedKey(0x0D) == null, "ordinary keys are not");
+        }
+
         public static void TestMiceAnswer()
         {
             int buttons; bool tilt; ButtonMap.Detect(out buttons, out tilt);
