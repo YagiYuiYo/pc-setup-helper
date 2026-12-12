@@ -3,6 +3,9 @@
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.2.0] - 2026-12-12
+A check for a worn mouse wheel or button, with fixes.
 ### Added
 - **Mouse malfunction compensation:** the app checks the mouse quietly while you use it, after installing and whenever another mouse is plugged in. It recognises a wheel that jumps one step the wrong way, a click that counts as two, and a held button that lets go by itself, and names the likely cause. The section on the Mouse page appears only when a problem is found, with a fix to turn on: the wheel filter or the new click debounce. Nothing changes until you turn a fix on.
 - **Check my mouse now** on the Mouse page: an 8-second check (scroll, then click a box 10 times) at any time.
