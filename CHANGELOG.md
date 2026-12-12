@@ -8,9 +8,13 @@ Laptops.
 - **Devices** lists what is built into the PC: a laptop's keyboard, touchpad, touch screen, screen, webcam, fingerprint reader, sound, Wi-Fi and network. The list has two parts, "Plugged in or connected" and "Built in". Point at a device to read everything about it.
 - **Devices > Battery** (only on PCs with a battery): charge, time left, how much the battery has worn and its charge cycles.
 - **Keyboard map:** a laptop keyboard besides the full-size one. The app picks the right one; you can change it.
+- **Mouse buttons:** choose what buttons 4 and 5, the middle button and a tilting wheel do: Page Down / Up, copy and paste, media and volume, switching windows, tabs, a double click, keys you choose yourself, or off. Buttons 4 and 5 keep Page Down / Page Up until you change them.
+- **Open my mouse's app** on the Mouse page starts the official app of the connected mouse, or offers to install it.
 ### Changed
 - Connecting a dock gives one notice instead of one for every device in it. After sleep, devices that come back give no notice.
 - On battery, the camera is checked every 20 seconds instead of every 5.
+- The button settings fold away when the mouse has no side buttons, and can be hidden or shown by choice.
+- A side button now wakes up the window under the pointer with a click, for windows that ignored it before. It can be switched off.
 ### Fixed
 - The wheel filter no longer touches touchpads, where it could swallow a quick change of direction.
 - Long device names on the Devices page were cut off, also in a small window.
