@@ -15,6 +15,7 @@ Laptops.
 - On battery, the camera is checked every 20 seconds instead of every 5.
 - The button settings fold away when the mouse has no side buttons, and can be hidden or shown by choice.
 - A side button now wakes up the window under the pointer with a click, for windows that ignored it before. It can be switched off.
+- Button choices also work with mice whose own app passes the buttons on to Windows.
 ### Fixed
 - The wheel filter no longer touches touchpads, where it could swallow a quick change of direction.
 - Long device names on the Devices page were cut off, also in a small window.

@@ -53,8 +53,10 @@ namespace KPSH
         // ---------- the hook (runs on the hook thread: decide fast, act on the UI thread) ----------
         bool OnMouse(int msg, Native.MSLL d)
         {
-            if ((d.flags & 1) != 0) return false;   // made by software, including this app's own clicks
-            if (msg == Native.WM_MOUSEWHEEL) return Enabled && wheelFilter && wheel.Drop((short)(d.mouseData >> 16), d.time);
+            if ((UIntPtr)(ulong)d.extra.ToInt64() == Hooks.Mark) return false;   // this app's own clicks
+            // Only the wheel filter skips everything made by software. Many mouse apps (and drivers like the one of a Delux mouse)
+            // read the mouse themselves and send its button presses on, which Windows marks as made by software: those must still work.
+            if (msg == Native.WM_MOUSEWHEEL) return Enabled && wheelFilter && (d.flags & 1) == 0 && wheel.Drop((short)(d.mouseData >> 16), d.time);
             MouseBtn b; bool down;
             if (msg == Native.WM_XBUTTONDOWN || msg == Native.WM_XBUTTONUP)
             {
