@@ -74,12 +74,14 @@ namespace KPSH
                 return Enabled && Tilt(delta > 0 ? MouseBtn.TiltRight : MouseBtn.TiltLeft, d.time);
             }
             else return false;
-            if (!Enabled) return false;
+            if (!Enabled) { if (down && b != MouseBtn.Middle) App.OnUi(() => Trace(ButtonMap.Name(b) + ": the Mouse helper is off")); return false; }
 
             int i = (int)b;
             if (down)
             {
-                if (choice[b] == ButtonMap.Default || ForegroundIsFullscreen()) { swallowed[i] = false; return false; }   // games keep the normal buttons
+                bool full = choice[b] == ButtonMap.Default ? false : ForegroundIsFullscreen();
+                if (b != MouseBtn.Middle) { string src = (d.flags & 1) != 0 ? "sent on by software" : "from the mouse"; App.OnUi(() => Trace(ButtonMap.Name(b) + " " + src + (choice[b] == ButtonMap.Default ? ", set to Default: left to Windows" : full ? ", full-screen window: left to Windows" : ""))); }
+                if (choice[b] == ButtonMap.Default || full) { swallowed[i] = false; return false; }   // games keep the normal buttons
                 swallowed[i] = true;
                 Native.POINT pt; Native.GetCursorPos(out pt);   // not d.pt: that one ignores display scaling
                 App.OnUi(() => Press(b, pt));
@@ -114,10 +116,20 @@ namespace KPSH
             if (keys == null || keys.Length == 0) return;
 
             IntPtr target = Native.GetAncestor(Native.WindowFromPoint(pt), 2);
-            if (activate && target != IntPtr.Zero && target != Native.GetForegroundWindow() && !IsShell(target))
+            IntPtr before = Native.GetForegroundWindow(); string how = "no change needed";
+            if (!activate) how = "bringing to the front is off";
+            else if (target == IntPtr.Zero || IsShell(target)) how = "pointer over the taskbar or desktop";
+            else if (target != before)
             {
-                if (clickToActivate) ButtonMap.Click(true, 1);   // exactly like clicking the window yourself
-                else Activate(target);
+                if (clickToActivate) { ButtonMap.Click(true, 1); how = "clicked it"; }   // exactly like clicking the window yourself
+                else { Activate(target); how = "brought it forward"; }
+            }
+            if (b != MouseBtn.Middle)
+            {
+                string line = "pointer over " + WindowName(target) + ", active was " + WindowName(before) + ": " + how + ", then " + ButtonMap.Describe(b, a.Id, custom[b]);
+                var check = new Timer { Interval = 300 };
+                check.Tick += delegate { check.Dispose(); Trace(line + "; active now " + WindowName(Native.GetForegroundWindow())); };
+                check.Start();
             }
             if (a.Repeat)
             {
@@ -126,6 +138,18 @@ namespace KPSH
                 held = keys; heldButton = b; repeat.Interval = 400; repeat.Start();
             }
             else ButtonMap.Tap(keys);
+        }
+
+        // A short record of the first presses after each start, in the activity log: what came in, where the pointer was, what happened.
+        int traced;
+        void Trace(string s) { if (traced++ < 40) Log.Info(Id, "press: " + s); }
+
+        static string WindowName(IntPtr h)
+        {
+            if (h == IntPtr.Zero) return "nothing";
+            uint pid; Native.GetWindowThreadProcessId(h, out pid);
+            try { using (var pr = Process.GetProcessById((int)pid)) return pr.ProcessName + " (" + Native.WindowClass(h) + ")"; }
+            catch { return Native.WindowClass(h); }
         }
 
         void Release(MouseBtn b) { if (held != null && heldButton == b) ReleaseHeld(); }
@@ -363,6 +387,7 @@ namespace KPSH
                 p.Panel.Controls.Add(row);
             }
             p.Live(() => "Last button: " + lastPress, () => Theme.Text);
+            p.Note("If pressing a side button does not change this line, your mouse's own app has given that button another job (such as a key), so Windows never sees the button. Set it back to Forward / Backward in that app, and the choice here takes over.");
             p.Toggle("Bring the window under the pointer to the front first", "On: a button works in the window you point at, even when another window is active. Off: it works in the active window.",
                      activate, v => { activate = v; Settings.Set("mouse.bringToFront", v); });
             p.Toggle("Do it with a click", "On: the first press after you point at another window also clicks once where the pointer is, which wakes up windows that ignore other ways. It is a real click: on a link or a button it presses it. Off: the window is brought forward without a click.",
