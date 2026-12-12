@@ -57,7 +57,7 @@ It installs for you only, without administrator permission. **Updates:** the app
 
 **Settings & logs > About** has the licence, the privacy notes and a feedback form. If the app runs into an error, it shows you the report and asks before sending it. A report holds the app and Windows versions, the error and where in the code it happened; file paths, the Windows user name and the PC's name are taken out. Both go to the developer through Google Forms; contact details are optional.
 
-The app goes online only for the update check (GitHub), feedback and crash reports, driver checks (Windows Update) and vendor apps (winget). It watches the keyboard and mouse to make the remaps, side buttons and keyboard map work, and never saves or sends what you type.
+The app goes online only for the update check (GitHub), feedback and crash reports, driver checks (Windows Update) and vendor apps (winget). It watches the keyboard and mouse to make the remaps, mouse buttons and keyboard map work, and never saves or sends what you type.
 
 A build made from this repository has no feedback address, so it offers to copy the text instead ([docs/FEEDBACK-SETUP.md](docs/FEEDBACK-SETUP.md)). You can also use [GitHub issues](https://github.com/YagiYuiYo/pc-setup-helper/issues), which everyone can read.
 
