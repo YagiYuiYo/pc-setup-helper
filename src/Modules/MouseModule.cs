@@ -1,4 +1,4 @@
-// Mouse: opens the mouse's own app, lets you choose what the extra buttons do, filters a worn wheel sensor, and pointer settings.
+// Mouse: opens the mouse's own app, lets you choose what the extra buttons do, makes up for a worn wheel or switch (MouseCompensation.cs), and pointer settings.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -8,11 +8,11 @@ using System.Windows.Forms;
 
 namespace KPSH
 {
-    public class MouseModule : ModuleBase
+    public partial class MouseModule : ModuleBase
     {
         public override string Id { get { return "mouse"; } }
         public override string Title { get { return "Mouse"; } }
-        public override string Summary { get { return "Choose what the extra mouse buttons do, open your mouse's own app, and filter stray back-and-forth wheel jumps."; } }
+        public override string Summary { get { return "Choose what the extra mouse buttons do, open your mouse's own app, and check it for a worn wheel or button."; } }
         public override string Glyph { get { return ""; } }
 
         static readonly MouseBtn[] AllButtons = { MouseBtn.Back, MouseBtn.Forward, MouseBtn.Middle, MouseBtn.TiltLeft, MouseBtn.TiltRight };
@@ -32,8 +32,8 @@ namespace KPSH
         {
             activate = Settings.GetBool("mouse.bringToFront", true);
             clickToActivate = Settings.GetBool("mouse.clickToActivate", true);
-            wheelFilter = Settings.GetBool("mouse.wheelFilter", true);
             wheel.WithinMs = Settings.GetInt("mouse.wheelFilterMs", 80);
+            InitCompensation();
             sideSeen = Settings.GetBool("mouse.sideSeen", false);
             tiltSeen = Settings.GetBool("mouse.tiltSeen", false);
             bool sideWasOn = Settings.GetBool("mouse.sideButtons", true);   // the single switch of 1.0
@@ -70,6 +70,7 @@ namespace KPSH
             if ((UIntPtr)(ulong)d.extra.ToInt64() == Hooks.Mark) return false;   // this app's own clicks
             // Only the wheel filter skips everything made by software. Many mouse apps (and drivers like the one of a Delux mouse)
             // read the mouse themselves and send its button presses on, which Windows marks as made by software: those must still work.
+            if (Compensate(msg, d)) return true;   // a worn switch's bounce
             if (msg == Native.WM_MOUSEWHEEL) return Enabled && wheelFilter && (d.flags & 1) == 0 && wheel.Drop((short)(d.mouseData >> 16), d.time);
             MouseBtn b; bool down;
             if (msg == Native.WM_XBUTTONDOWN || msg == Native.WM_XBUTTONUP)
@@ -363,7 +364,7 @@ namespace KPSH
                 var changed = new[] { MouseBtn.Back, MouseBtn.Forward, MouseBtn.Middle }.Where(b => choice[b] != ButtonMap.Default)
                               .Select(b => (b == MouseBtn.Back ? "button 4" : b == MouseBtn.Forward ? "button 5" : "middle") + " " + ButtonMap.Describe(b, choice[b], custom[b])).ToArray();
                 string buttons = changed.Length == 0 ? "Buttons unchanged" : "Buttons: " + string.Join(", ", changed);
-                return buttons + "; wheel filter " + (wheelFilter ? "on (" + wheel.Blocked + " stray ticks blocked)" : "off");
+                return buttons + CompensationStatus();
             }
         }
 
@@ -374,14 +375,16 @@ namespace KPSH
             p.Header(Title, Summary);
             p.Toggle("Mouse helper", "Master switch for everything on this page except the Windows pointer settings and the mouse's own app.", Enabled, v => Enabled = v);
 
-            p.Section("Your mouse's app");
+            p.Section("Your mouse");
             var appStatus = new Label { UseMnemonic = false, Font = Theme.Body, AutoSize = true, Margin = new Padding(0, 0, 0, 6), Visible = false };
             appStatus.TextChanged += delegate { appStatus.Visible = appStatus.Text.Length > 0; };
-            var bar = p.Buttons("Open my mouse's app", (Action)(() => { }), "Open Windows mouse settings", (Action)(() => Process.Start("ms-settings:mousetouchpad")));
+            var bar = p.Buttons("Open my mouse's app", (Action)(() => { }), "Open Windows mouse settings", (Action)(() => Process.Start("ms-settings:mousetouchpad")), "Check my mouse now", (Action)(() => { }));
             var open = bar.Controls[0];
             open.Click += delegate { OpenMouseApp(open, appStatus); };
+            var checkNow = bar.Controls[2];
+            checkNow.Click += delegate { RunCheck(checkNow); };
             p.Panel.Controls.Add(appStatus);
-            p.Note("Opens the official app of the mouse that is connected, for its buttons, lighting and DPI. If it is not installed, the app offers to install it and asks first.");
+            p.Note("Opens the official app of the mouse that is connected, for its buttons, lighting and DPI. If it is not installed, the app offers to install it and asks first. Check my mouse now looks for a worn wheel or button in 8 seconds.");
 
             // ---- buttons: folded away when the mouse has no side buttons, or by choice ----
             p.Section("Buttons");
@@ -432,18 +435,7 @@ namespace KPSH
             ((FlowLayoutPanel)open2[open2.Count - 1]).Controls[0].Click += delegate { showMode(); };
             showMode();
 
-            p.Section("Wheel filter");
-            p.Toggle("Remove stray reverse ticks", "A worn wheel sensor sometimes sends one tick the wrong way during fast scrolling. This drops those ticks. Touchpads are left alone.",
-                     wheelFilter, v => { wheelFilter = v; Settings.Set("mouse.wheelFilter", v); });
-            var row2 = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 2, 0, 6) };
-            row2.Controls.Add(new Label { UseMnemonic = false, Text = "Ignore a reverse tick that comes within", Font = Theme.Body, AutoSize = true, Margin = new Padding(0, 6, 6, 0) });
-            var num = new NumericUpDown { Minimum = 30, Maximum = 200, Increment = 10, Value = Math.Max(30, Math.Min(200, wheel.WithinMs)), Width = 70, Font = Theme.Body };
-            num.ValueChanged += delegate { wheel.WithinMs = (int)num.Value; Settings.Set("mouse.wheelFilterMs", wheel.WithinMs); };
-            row2.Controls.Add(num);
-            row2.Controls.Add(new Label { UseMnemonic = false, Text = "ms of the last tick (default 80).", Font = Theme.Body, AutoSize = true, Margin = new Padding(6, 6, 0, 0) });
-            p.Panel.Controls.Add(row2);
-            p.Live(() => "Stray ticks blocked since start: " + wheel.Blocked, null);
-            p.Note("Stray ticks come from dust or wear in the wheel's sensor. The filter hides them; cleaning the wheel with compressed air may also reduce it.");
+            CompensationSection(p);
 
             p.Section("Windows pointer settings");
             p.Live(PointerSummary, null);

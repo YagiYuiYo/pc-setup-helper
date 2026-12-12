@@ -66,7 +66,7 @@ namespace KPSH
             return n;
         }
 
-        static List<string> MouseNames()
+        public static List<string> MouseNames()
         {
             var result = new List<string>();
             uint n = 0, sz = (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICELIST));

@@ -38,7 +38,11 @@ namespace KPSH
                 int i = line.IndexOf('=');
                 if (i > 0 && !line.StartsWith("#")) values[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
             }
+            foreach (var k in values.Keys) if (!k.Equals("app.defaults", StringComparison.OrdinalIgnoreCase) && !k.EndsWith(".enabled", StringComparison.OrdinalIgnoreCase)) UsedBefore = true;
         }
+
+        /// <summary>The app ran on this PC before this start (the installer writes only which parts are on).</summary>
+        public static bool UsedBefore { get; private set; }
 
         /// <summary>Up to 0.2 every part started switched on. Someone who already used the app keeps that; on a new PC a part
         /// is on only if it was ticked in the installer (or is switched on later).</summary>
