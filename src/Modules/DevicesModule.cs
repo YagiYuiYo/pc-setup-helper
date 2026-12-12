@@ -45,7 +45,7 @@ namespace KPSH
             {"0E8D","MediaTek"},{"0FD9","Elgato"},{"0B0E","Jabra"},{"056A","Wacom"},{"04D9","Holtek (keyboard chip)"},{"1B3F","Generalplus"},
             {"258A","Sinowealth (mouse/keyboard chip)"},{"3434","Keychron"},{"0D8C","C-Media (audio chip)"},{"1A86","QinHeng (USB chip)"},{"2109","VIA Labs"}};
 
-        static CatalogApp AppFor(string vid, string name)
+        public static CatalogApp AppFor(string vid, string name)
         {
             name = name ?? "";
             switch ((vid ?? "").ToUpper())
@@ -170,7 +170,7 @@ namespace KPSH
             Log.Info(Id, text);
         }
 
-        static List<DeviceInfo> Inventory()
+        public static List<DeviceInfo> Inventory()
         {
             var all = new List<ManagementObject>();
             using (var s = new ManagementObjectSearcher("SELECT Name, DeviceID, PNPClass, Manufacturer, ConfigManagerErrorCode FROM Win32_PnPEntity WHERE Present = TRUE"))
@@ -305,6 +305,9 @@ namespace KPSH
             }
             catch { return false; }
         }
+
+        /// <summary>Asks first; installs only after the user's yes.</summary>
+        public void OfferInstall(DeviceInfo d, Label status) { InstallApp(d, status); }
 
         void InstallApp(DeviceInfo d, Label status)
         {

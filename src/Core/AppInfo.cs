@@ -26,7 +26,7 @@ namespace KPSH
         public static readonly string[][] Features = {
             new[] { "devices", "Devices", "Lists what is connected and tells you when something is plugged in. Only looks." },
             new[] { "camera", "Camera", "Focus hotkeys (Ctrl + Alt + F and Ctrl + Alt + L) and webcam image controls." },
-            new[] { "mouse", "Mouse", "Side buttons page up and down; filters stray wheel jumps." },
+            new[] { "mouse", "Mouse", "Choose what the extra mouse buttons do (side buttons start as Page Down / Page Up); filters stray wheel jumps." },
             new[] { "keyboard", "Keyboard remaps", "Scroll Lock = mute, Pause = play / pause, Menu = next track, Insert = off." },
             new[] { "sogouguard", "Sogou guard", "Stops four Sogou add-ons from installing themselves. Sogou Pinyin keeps working." } };
     }
