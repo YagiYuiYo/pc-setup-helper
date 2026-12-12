@@ -3,6 +3,9 @@
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.1.1] - 2026-12-12
+Mouse buttons you choose yourself, and a warning when the mouse's own app has taken them. Includes everything in 1.1.0, which was not published.
 ### Added
 - The Mouse page notices when the mouse itself sends Page Down, Page Up, Back or Forward as a key, which happens when its own app (or one of its profiles) has set a side button to a key. Windows then never sees the button, so the button choices cannot work. You get one notice and a note on the Mouse page saying how to set it back.
 

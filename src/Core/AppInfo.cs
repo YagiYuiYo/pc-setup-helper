@@ -16,7 +16,7 @@ namespace KPSH
         public const string Name = "PC Setup Helper";
         public const string Developer = "Katherina X. Kexin";
         /// <summary>Always three numbers; changed only on a release branch (docs\RELEASING.md). The tag v + this starts a release.</summary>
-        public const string Version = "1.1.0";
+        public const string Version = "1.1.1";
         public const string RepoUrl = "https://github.com/YagiYuiYo/pc-setup-helper";
         /// <summary>Named event that asks the running app to exit cleanly (the installer sets it before an update).</summary>
         public const string ExitSignal = "PCSetupHelper_Exit";
