@@ -2,6 +2,14 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2026-12-12 — Mouse sends keys instead of buttons (for 1.1.1)
+**Found**
+- After installing 1.1.0, buttons 4 and 5 did nothing for a while, then worked without any change in this app. The press log had no presses from 16:36 to 16:45: the mouse was on a profile of its own app that sends keys, and a key always goes to the active window. A read-only watcher then showed real XBUTTON presses, and this app's Page Down marked as its own.
+**Done**
+- `MouseKeyWatch.cs`: raw keyboard input (a hidden message-only window, `RIDEV_INPUTSINK`). A Page Down / Page Up / Browser Back / Forward key from a keyboard device with the same `VID_&PID_` as a connected mouse means the mouse sent it itself. One notice per start and a note on the Mouse page, only when the helper is on and buttons 4 or 5 have a choice. Devices that typed letters are real keyboards (receivers shared by a keyboard and a mouse) and are never counted. Keys software sends (no device) are ignored, this app's own included.
+**Open**
+- A mouse app that sends its keys through a virtual keyboard driver instead of the mouse's own keyboard part is not noticed; the note under "Last button" still explains it.
+
 ## 2026-12-12 — Mouse buttons (for 1.1.0)
 **Done**
 - `ButtonMap.cs`: a choice for buttons 4 and 5, the middle button and a tilting wheel, keys you record yourself (F12 refused, keys other programs use are shown), and "Open my mouse's app" (Start menu shortcut of the connected mouse's maker, or one with "mouse" in its name).
