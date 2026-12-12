@@ -15,7 +15,7 @@ Each phase ends with a review and the owner's go-ahead before the next starts.
 ## Next versions (2026-12-12)
 | Version | Contents | State |
 |---|---|---|
-| 1.2.0 | Mouse malfunction compensation: background check for a worn wheel or button, fixes (wheel filter, click debounce), "Check my mouse now" | Tagged 2026-12-12; published once the owner tries the installer and says yes |
+| 1.2.0 | Mouse malfunction compensation: background check for a worn wheel or button, fixes (wheel filter, click debounce), "Check my mouse now" | Published 2026-12-12 |
 | not set | Simplified Chinese for the whole app | Planned; own branch when started |
 | not set | Laptop support: built-in parts, battery, touchpads, laptop keyboard | Waiting for a test on a real laptop (pull request #2) |
 
