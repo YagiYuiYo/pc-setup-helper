@@ -12,12 +12,13 @@ namespace KPSH
     public class MouseHealth
     {
         public const int WheelNeeded = 300, ClicksNeeded = 200;   // enough normal use for the background check to be sure
-        public const int JumpMs = 80;      // a lone reverse step this close to the steps around it is a worn wheel sensor
+        public const int JumpMs = 80;      // reverse steps this close to the steps around them are a worn wheel sensor: a finger needs longer to turn around
+        public const int JumpRun = 3;      // a worn sensor sends up to this many wrong steps in a row
         public const int BounceMs = 35;    // nobody presses a button again this soon after letting go: a worn switch did
 
         public int WheelSteps, WheelJumps, Clicks, DoubleClicks, DragDrops;
 
-        int dir1, dir2; uint time1, time2;   // the last two notch steps, newest first
+        int dir, reverse; uint last;   // direction of the wheel, wrong-way steps since it last went that way, time of the last step
         readonly uint[] lastDown = new uint[2], lastUp = new uint[2];
         readonly bool[] isDown = new bool[2], seenUp = new bool[2];
 
@@ -25,11 +26,13 @@ namespace KPSH
         public void Wheel(int delta, uint time)
         {
             if (delta == 0 || delta % 120 != 0) return;
-            int dir = Math.Sign(delta);
+            int d = Math.Sign(delta);
             WheelSteps++;
-            // A, B, A with B alone and both gaps short: B was a jump, not the hand.
-            if (dir2 != 0 && dir1 == -dir2 && dir == dir2 && unchecked(time1 - time2) < JumpMs && unchecked(time - time1) < JumpMs) WheelJumps++;
-            dir2 = dir1; time2 = time1; dir1 = dir; time1 = time;
+            // One to three steps back and then on the old way, all without a pause: those were jumps, not the hand.
+            bool close = unchecked(time - last) < JumpMs; last = time;
+            if (!close) { dir = d; reverse = 0; return; }
+            if (d == dir) { WheelJumps += reverse; reverse = 0; return; }
+            if (++reverse > JumpRun) { dir = d; reverse = 0; }
         }
 
         /// <summary>Left (0) or right (1) button pressed or let go.</summary>
@@ -84,7 +87,7 @@ namespace KPSH
         {
             switch (s)
             {
-                case Symptom.WheelJumps: return "The wheel sometimes jumps one step the wrong way";
+                case Symptom.WheelJumps: return "The wheel sometimes jumps the wrong way";
                 case Symptom.DoubleClicks: return "One click sometimes counts as two";
                 default: return "A held button sometimes lets go by itself";
             }

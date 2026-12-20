@@ -32,7 +32,6 @@ namespace KPSH
         {
             activate = Settings.GetBool("mouse.bringToFront", true);
             clickToActivate = Settings.GetBool("mouse.clickToActivate", true);
-            wheel.WithinMs = Settings.GetInt("mouse.wheelFilterMs", 80);
             InitCompensation();
             sideSeen = Settings.GetBool("mouse.sideSeen", false);
             tiltSeen = Settings.GetBool("mouse.tiltSeen", false);
@@ -71,7 +70,7 @@ namespace KPSH
             // Only the wheel filter skips everything made by software. Many mouse apps (and drivers like the one of a Delux mouse)
             // read the mouse themselves and send its button presses on, which Windows marks as made by software: those must still work.
             if (Compensate(msg, d)) return true;   // a worn switch's bounce
-            if (msg == Native.WM_MOUSEWHEEL) return Enabled && wheelFilter && (d.flags & 1) == 0 && wheel.Drop((short)(d.mouseData >> 16), d.time);
+            if (msg == Native.WM_MOUSEWHEEL) return Enabled && wheelFilter && (d.flags & 1) == 0 && FilterWheel((short)(d.mouseData >> 16), d.time);
             MouseBtn b; bool down;
             if (msg == Native.WM_XBUTTONDOWN || msg == Native.WM_XBUTTONUP)
             {

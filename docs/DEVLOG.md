@@ -2,6 +2,15 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2026-12-20 — A stronger wheel filter
+**Found**
+- A recording of 892 steps from the owner's worn wheel: 1 % wrong steps at normal speed, 6 % in fast flicks, up to three in a row, some as the first step of a flick after a short pause. Steps inside a flick are 0-110 ms apart, flicks 200-900 ms. The old filter (a lone reverse step within 80 ms) let 9 of 38 wrong steps through and dropped 7 correct ones; 80, 100 and 200 ms gave the same result.
+**Done**
+- `WheelFilter.cs` holds a reverse step instead of dropping it. In a flick (gap up to 150 ms) four in a row are needed to turn around; after a pause of up to 1.5 s two in a row, or 120 ms of silence. Accepted steps are sent as one marked wheel event, from a pool or timer thread. On the same recording: 2 wrong steps through, 3 correct ones held or dropped.
+- `MouseHealth` counts runs of one to three reverse steps.
+**Open**
+- Tuned on one recording of one mouse.
+
 ## 2026-12-12 — Mouse malfunction compensation
 **Done**
 - `MouseHealth.cs` (pure, tested with made-up mice): counts wheel jumps (a lone reverse notch with both gaps under 80 ms), double clicks (a press under 35 ms after letting go) and drag drops (the same after holding over 300 ms). Background check: a symptom at least 3 times and in 1 % of use; the 8-second check: once, since a healthy mouse never does it. Counts are saved per set of mice (VID and PID); another mouse starts a new check.

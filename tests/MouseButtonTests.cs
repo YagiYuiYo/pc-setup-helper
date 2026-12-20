@@ -52,13 +52,43 @@ namespace KPSH.Tests
             Assert.True(m.Count == 1 && m[0].EndsWith("M618XU MOUSE.lnk"), "a maker's mouse app: " + string.Join(", ", m.ToArray()));
         }
 
+        // Runs a made-up wheel through the filter as the app does: "d16" = a step down 16 ms after the last one. Returns what Windows gets.
+        static string Filter(WheelFilter w, string steps)
+        {
+            var got = new System.Text.StringBuilder(); uint t = 1000000;
+            Action<int> scroll = delta => got.Append(delta < 0 ? 'd' : 'u', Math.Abs(delta) / 120);
+            foreach (var s in steps.Split(' '))
+            {
+                uint gap = uint.Parse(s.Substring(1)); int delta = s[0] == 'd' ? -120 : 120, send;
+                if (gap > WheelFilter.HoldMs) scroll(w.Expire(w.Number));   // the app's timer
+                bool swallow = w.Step(delta, t += gap, out send);
+                scroll(send); if (!swallow) scroll(delta);
+            }
+            scroll(w.Expire(w.Number));
+            return got.ToString();
+        }
+
         public static void TestWheelFilter()
         {
             var w = new WheelFilter();
-            Assert.True(!w.Drop(120, 0) && !w.Drop(120, 20) && w.Drop(-120, 40) && !w.Drop(120, 60) && w.Blocked == 1, "one tick back is dropped");
-            Assert.True(w.Drop(-120, 80) && !w.Drop(-120, 100) && !w.Drop(-120, 120), "a real change gets through with its second tick");
-            Assert.True(!w.Drop(120, 500), "slow changes are never touched");
-            int before = w.Blocked; uint t = 1000; foreach (int d in new[] { 30, 12, -8, -40, 15, -3 }) Assert.True(!w.Drop(d, t += 10), "small step " + d);
+            Assert.Equal("ddddd", Filter(w, "d9999 d16 u16 d31 d16 d31"), "one wrong step is hidden"); Assert.Equal(1, w.Blocked, "and counted");
+            Assert.Equal("uuuu", Filter(new WheelFilter(), "u9999 u31 d31 d0 d31 u16 u15"), "three wrong steps in a row are hidden");
+            Assert.Equal("ddddd", Filter(new WheelFilter(), "d9999 d31 d31 u469 d16 d0"), "a flick that starts the wrong way after a pause");
+            Assert.Equal("dd", Filter(new WheelFilter(), "d9999 d31 u16"), "a wrong step at the end of a flick");
+            Assert.Equal("dduuuuu", Filter(new WheelFilter(), "d9999 d16 u30 u30 u30 u30 u30"), "a real change of direction in a flick loses nothing");
+            Assert.Equal("dduuu", Filter(new WheelFilter(), "d9999 d16 u300 u30 u30"), "a real change after a pause loses nothing");
+            Assert.Equal("ddud", Filter(new WheelFilter(), "d9999 d16 u300 d400"), "a single step back after a pause gets through");
+            Assert.Equal("ddu", Filter(new WheelFilter(), "d9999 d16 u2000"), "after a long pause nothing is held");
+        }
+
+        public static void TestWheelFilterDetails()
+        {
+            var w = new WheelFilter(); int send; uint t = uint.MaxValue - 20;   // Windows' clock starts again at 0 after 49 days
+            Assert.True(!w.Step(-120, t, out send) && w.Step(120, unchecked(t + 30), out send) && w.Holding, "the clock starting again changes nothing");
+            int n = w.Number;
+            Assert.True(w.Step(120, unchecked(t + 40), out send) && w.Expire(n) == 0 && w.Holding, "an older timer does not end a newer wait");
+            Assert.True(w.Expire(w.Number) == 0 && !w.Holding && w.Expire(w.Number) == 0 && w.Blocked == 2, "a wait ends once");
+            int before = w.Blocked; t = 5000; foreach (int d in new[] { 30, 12, -8, -40, 15, -3 }) Assert.True(!w.Step(d, t += 10, out send) && send == 0, "small step " + d);
             Assert.Equal(before, w.Blocked, "touchpads and free-spinning wheels are left alone");
         }
 

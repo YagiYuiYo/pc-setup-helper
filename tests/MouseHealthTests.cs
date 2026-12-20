@@ -17,7 +17,7 @@ namespace KPSH.Tests
         {
             var h = new MouseHealth(); uint t = 1000;
             for (int i = 0; i < 300; i++) h.Wheel(-120, t += 30);               // steady scrolling down
-            for (int i = 0; i < 4; i++) { h.Wheel(120, t += 30); h.Wheel(120, t += 30); h.Wheel(-120, t += 30); h.Wheel(-120, t += 30); }   // real changes of direction: two steps each
+            for (int i = 0; i < 4; i++) { h.Wheel(120, t += 150); h.Wheel(120, t += 30); h.Wheel(-120, t += 150); h.Wheel(-120, t += 30); }   // real changes of direction: the finger needs a moment to turn around
             t = Clicks(h, 150, t, 90, 400);
             for (int i = 0; i < 25; i++) { t = Clicks(h, 2, t, 70, 60); t += 500; }   // fast real double clicks
             t = Clicks(h, 10, t, 900, 500);                                      // drags
@@ -31,6 +31,11 @@ namespace KPSH.Tests
             for (int i = 0; i < 300; i++) { h.Wheel(-120, t += 25); if (i % 50 == 25) h.Wheel(120, t += 25); }   // a lone step back now and then
             Assert.Equal(6, h.WheelJumps, "each lone step back is a jump");
             Assert.True(h.Found(false).SequenceEqual(new[] { Symptom.WheelJumps }), "the background check finds the wheel");
+            var runs = new MouseHealth(); t = 1000;
+            foreach (int d in new[] { 1, 1, -1, -1, 1, 1, -1, -1, -1, 1, 1 }) runs.Wheel(120 * d, t += 16);
+            Assert.Equal(5, runs.WheelJumps, "two and three wrong steps in a row are all counted");
+            foreach (int d in new[] { -1, -1, -1, -1, -1 }) runs.Wheel(120 * d, t += 16);
+            Assert.Equal(5, runs.WheelJumps, "more than three in a row is a new direction");
             var slow = new MouseHealth(); t = 1000;
             for (int i = 0; i < 100; i++) { slow.Wheel(-120, t += 300); if (i % 10 == 5) slow.Wheel(120, t += 300); }
             Assert.Equal(0, slow.WheelJumps, "slow back and forth is the hand");

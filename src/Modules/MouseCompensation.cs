@@ -18,6 +18,7 @@ namespace KPSH
         readonly int[] releaseNumber = new int[2];
         readonly HashSet<Symptom> found = new HashSet<Symptom>();
         readonly Timer healthTimer = new Timer { Interval = 60 * 1000 };
+        System.Threading.Timer wheelTimer; int wheelNumber;   // a wheel step held back by the filter
         bool clickDebounce; volatile bool healthChanged; string mouseIds = "";
 
         const int WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202, WM_RBUTTONDOWN = 0x0204, WM_RBUTTONUP = 0x0205;
@@ -33,6 +34,7 @@ namespace KPSH
             if (Settings.Get("mouse.health.mice", "") == mouseIds) health = MouseHealth.Load(Settings.Get("mouse.health", ""));
             else NewMouse();
             for (int b = 0; b < 2; b++) { int bb = b; releaseTimers[b] = new System.Threading.Timer(_ => ReleaseClick(bb), null, System.Threading.Timeout.Infinite, System.Threading.Timeout.Infinite); }
+            wheelTimer = new System.Threading.Timer(_ => Scroll(wheel.Expire(wheelNumber)), null, System.Threading.Timeout.Infinite, System.Threading.Timeout.Infinite);
             healthTimer.Tick += delegate { CheckHealth(); };
             healthTimer.Start();
         }
@@ -97,6 +99,17 @@ namespace KPSH
             return true;
         }
 
+        /// <summary>The wheel filter. True: swallow the step. Steps that prove real are sent on from another thread, never from inside the hook.</summary>
+        bool FilterWheel(int delta, uint time)
+        {
+            int send; bool swallow = wheel.Step(delta, time, out send);
+            if (send != 0) System.Threading.ThreadPool.QueueUserWorkItem(_ => Scroll(send));
+            if (wheel.Holding) { wheelNumber = wheel.Number; wheelTimer.Change(WheelFilter.HoldMs, System.Threading.Timeout.Infinite); }
+            return swallow;
+        }
+
+        static void Scroll(int delta) { if (delta != 0) Native.mouse_event(0x0800u, 0, 0, unchecked((uint)delta), Hooks.Mark); }
+
         // The moment after letting go passed without a bounce: the release goes on to Windows.
         void ReleaseClick(int b)
         {
@@ -124,15 +137,8 @@ namespace KPSH
             int w0 = p.Panel.Controls.Count;
             p.Live(() => MouseHealth.Name(Symptom.WheelJumps) + ": " + Count(health.WheelJumps, health.WheelSteps, "scroll step", "scroll steps") + ".", () => Theme.Text);
             p.Note(MouseHealth.Cause(Symptom.WheelJumps));
-            p.Toggle("Use the wheel filter", "Drops a lone step the wrong way that comes right after the last one. A real change of direction always gets through. Touchpads are left alone.",
+            p.Toggle("Use the wheel filter", "Hides steps the wrong way, also when a few come in a row. When you change direction yourself right after scrolling, the first step can arrive a moment later (about a tenth of a second). Touchpads are left alone.",
                      wheelFilter, v => { wheelFilter = v; Settings.Set("mouse.wheelFilter", v); });
-            var row = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 2, 0, 6) };
-            row.Controls.Add(new Label { UseMnemonic = false, Text = "Ignore a step the wrong way that comes within", Font = Theme.Body, AutoSize = true, Margin = new Padding(0, 6, 6, 0) });
-            var num = new NumericUpDown { Minimum = 30, Maximum = 200, Increment = 10, Value = Math.Max(30, Math.Min(200, wheel.WithinMs)), Width = 70, Font = Theme.Body };
-            num.ValueChanged += delegate { wheel.WithinMs = (int)num.Value; Settings.Set("mouse.wheelFilterMs", wheel.WithinMs); };
-            row.Controls.Add(num);
-            row.Controls.Add(new Label { UseMnemonic = false, Text = "ms of the last step (default 80).", Font = Theme.Body, AutoSize = true, Margin = new Padding(6, 6, 0, 0) });
-            p.Panel.Controls.Add(row);
             p.Live(() => "Stray steps blocked since start: " + wheel.Blocked, null);
             int w1 = p.Panel.Controls.Count;
 
