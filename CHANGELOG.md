@@ -3,6 +3,9 @@
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.2.1] - 2026-12-21
+A stronger fix for a worn mouse wheel.
 ### Changed
 - **Wheel filter:** hides much more of what a worn wheel does: up to three wrong steps in a row, and a flick that starts the wrong way after a short pause. Steps of a real change of direction are held back for a moment and then sent on, instead of being dropped. The "ms" box is gone, as it made no difference.
 - The mouse check also counts two or three wrong wheel steps in a row, so its number is closer to what the wheel really does.
