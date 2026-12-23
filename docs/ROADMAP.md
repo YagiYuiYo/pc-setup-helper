@@ -17,7 +17,7 @@ Each phase ends with a review and the owner's go-ahead before the next starts.
 |---|---|---|
 | 1.2.0 | Mouse malfunction compensation: background check for a worn wheel or button, fixes (wheel filter, click debounce), "Check my mouse now" | Published 2026-12-12 |
 | 1.2.1 | A stronger wheel filter for a worn wheel | Published 2026-12-21 |
-| 1.2.2 | The wheel scrolls the page over tables; bars for tables that do not fit | Waiting for the owner's check |
+| 1.2.2 | The wheel scrolls the page over tables; bars for tables that do not fit | Published 2026-12-23 |
 | not set | Simplified Chinese for the whole app | Planned; own branch when started |
 | not set | Laptop support: built-in parts, battery, touchpads, laptop keyboard | Waiting for a test on a real laptop (pull request #2) |
 
