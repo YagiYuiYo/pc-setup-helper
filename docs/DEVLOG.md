@@ -2,6 +2,17 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2026-12-23 — Scrolling over tables (for 1.2.2)
+**Found**
+- A Windows list view keeps the wheel for itself even when it has nothing to scroll. The plan tables had scroll bars switched off, so at the starting window size "Why" was cut.
+**Done**
+- `Tables.cs`: `PageTable` and `PageList` hand the wheel to the page around them (`PageScroll`); a table in a dialog, with no page, keeps it. Columns are measured; spare room is given up before a bar appears. `AllRows` makes short tables as tall as their rows.
+- While rows are added, Windows shows and hides the side bar, which also counts as a resize: fitting waits for the last row. With groups, the bar's state is updated late, so the height comes from `GetScrollInfo`, asked once.
+**Decided**
+- Text boxes (logs, reports, feedback) keep the wheel.
+**Open**
+- With long paths, the Devices and Programs tables need their bottom bar at the starting window size.
+
 ## 2026-12-20 — A stronger wheel filter
 **Found**
 - A recording of 892 steps from the owner's worn wheel: 1 % wrong steps at normal speed, 6 % in fast flicks, up to three in a row, some as the first step of a flick after a short pause. Steps inside a flick are 0-110 ms apart, flicks 200-900 ms. The old filter (a lone reverse step within 80 ms) let 9 of 38 wrong steps through and dropped 7 correct ones; 80, 100 and 200 ms gave the same result.

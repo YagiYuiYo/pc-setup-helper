@@ -12,7 +12,7 @@ Modules (one file each in `src/Modules/`): Camera (tabs: Focus, Image & exposure
 ```
 src/Program.cs          entry point, single instance, tray, module list (register new modules here)
 src/Core/               AppCore (Paths, Settings, Log, Hooks, HotkeyWindow, Startup), Module (ModuleBase, App), Native (P/Invoke)
-src/UI/                 Theme + PageBuilder (Ui.cs), Charts (segmented bars, legend), MainForm, KeyboardView, SubTabs
+src/UI/                 Theme + PageBuilder (Ui.cs), Tables (PageTable, PageList: the wheel scrolls the page; tested), Charts (segmented bars, legend), MainForm, KeyboardView, SubTabs
 src/Modules/            one class per sidebar page
 src/Hotkeys/            hotkey text/probe, Windows + app hotkey catalogue, the hotkey tabs and dialogs
 src/Storage/            storage engine: Walker (file walk), Inventory (disks, programs, games, Windows space), Scan (report),

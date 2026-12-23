@@ -221,11 +221,7 @@ namespace KPSH
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             var h = e as HandledMouseEventArgs; if (h != null) h.Handled = true;
-            for (var p = Parent; p != null; p = p.Parent)
-            {
-                var s = p as ScrollableControl;
-                if (s != null && s.AutoScroll) { var at = s.AutoScrollPosition; s.AutoScrollPosition = new Point(-at.X, Math.Max(0, -at.Y - e.Delta)); return; }
-            }
+            PageScroll.Wheel(this, e.Delta);
         }
     }
 

@@ -437,6 +437,7 @@ namespace KPSH
 
             p.Section("Supported (" + yes.Count + ")");
             var lv = p.Table(new[] { "Feature", "Range", "Default", "Mode", "Now" }, new[] { 260, 200, 110, 150, 140 }, 30 + yes.Count * 24);
+            lv.AllRows = true;
             foreach (var cp in yes)
             {
                 string mode = cp.CanAuto && cp.Adjustable ? "Auto or manual" : cp.CanAuto ? "Auto only" : "Manual";
@@ -449,6 +450,7 @@ namespace KPSH
 
             p.Section("Not supported (" + no.Count + ")");
             var lv2 = p.Table(new[] { "Feature", "Why" }, new[] { 260, 600 }, 30 + no.Count * 24);
+            lv2.AllRows = true;
             foreach (var cp in no) { var it = new ListViewItem(new[] { cp.Name, cp.Why ?? "" }); it.ForeColor = Theme.Muted; lv2.Items.Add(it); }
             return p.Panel;
         }

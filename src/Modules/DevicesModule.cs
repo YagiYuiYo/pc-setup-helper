@@ -437,7 +437,7 @@ namespace KPSH
                       "Show log", (Action)(() => { if (!File.Exists(HeadsetListener.LogFile)) File.WriteAllText(HeadsetListener.LogFile, ""); Process.Start("notepad.exe", "\"" + HeadsetListener.LogFile + "\""); }));
 
             p.Section("Recent messages");
-            var box = new ListBox { Height = 180, Font = Theme.Body, BorderStyle = BorderStyle.FixedSingle };
+            var box = new PageList { Height = 180 };
             Action fill = () =>
             {
                 if (box.IsDisposed) return;
@@ -497,7 +497,7 @@ namespace KPSH
             p.Buttons("Check for driver updates", (Action)(() => CheckDrivers(() => { })), "Install available driver updates", (Action)InstallDrivers);
 
             p.Section("Recent plug / unplug events");
-            var ev = new ListBox { Height = 160, Font = Theme.Body, BorderStyle = BorderStyle.FixedSingle };
+            var ev = new PageList { Height = 160 };
             Action fillEv = () => { ev.Items.Clear(); foreach (var e in events) ev.Items.Add(e); };
             fillEv(); Changed += () => { if (!ev.IsDisposed) fillEv(); };
             p.Full(ev);

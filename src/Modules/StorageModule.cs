@@ -254,7 +254,7 @@ namespace KPSH
             p.Section("Drive map");
             int rows = report.Disks.Sum(d => d.Partitions.Count) + report.Disks.Count;
             var lv = p.Table(new[] { "Drive / partition", "Kind", "File system", "Size", "Used", "Free", "Used %" }, new[] { 200, 130, 110, 100, 100, 100, 90 }, 34 + rows * 21);
-            lv.ShowGroups = true;
+            lv.ShowGroups = true; lv.AllRows = true;
             foreach (var d in report.Disks)
             {
                 string extra = d.Wear >= 0 ? ", wear " + d.Wear + " %" : "";
@@ -281,6 +281,7 @@ namespace KPSH
             var cols = new List<string> { "Type" }; cols.AddRange(letters); cols.Add("All drives");
             var widths = new List<int> { 220 }; widths.AddRange(letters.Select(l => 100)); widths.Add(110);
             var types = p.Table(cols.ToArray(), widths.ToArray(), 34 + (FileTypes.Order.Length + 1) * 21);
+            types.AllRows = true;
             var byType = new Dictionary<string, long[]>();
             foreach (var t in FileTypes.Order) byType[t] = new long[letters.Count + 1];
             for (int i = 0; i < report.Drives.Count; i++)
@@ -324,24 +325,16 @@ namespace KPSH
         /// <summary>Scrolling the page never changes a choice: the wheel goes to the page instead.</summary>
         class NoWheelCombo : ComboBox
         {
-            protected override void OnMouseWheel(MouseEventArgs e) { var h = e as HandledMouseEventArgs; if (h != null) h.Handled = true; ScrollPage(this, e.Delta); }
+            protected override void OnMouseWheel(MouseEventArgs e) { var h = e as HandledMouseEventArgs; if (h != null) h.Handled = true; PageScroll.Wheel(this, e.Delta); }
         }
         class NoWheelNumber : NumericUpDown
         {
-            protected override void OnMouseWheel(MouseEventArgs e) { var h = e as HandledMouseEventArgs; if (h != null) h.Handled = true; ScrollPage(this, e.Delta); }
+            protected override void OnMouseWheel(MouseEventArgs e) { var h = e as HandledMouseEventArgs; if (h != null) h.Handled = true; PageScroll.Wheel(this, e.Delta); }
         }
         class PlanGrid : DataGridView
         {
-            protected override void OnMouseWheel(MouseEventArgs e) { var h = e as HandledMouseEventArgs; if (h != null) h.Handled = true; ScrollPage(this, e.Delta); }
-        }
-
-        static void ScrollPage(Control c, int delta)
-        {
-            for (var p = c.Parent; p != null; p = p.Parent)
-            {
-                var s = p as ScrollableControl;
-                if (s != null && s.AutoScroll) { var at = s.AutoScrollPosition; s.AutoScrollPosition = new Point(-at.X, Math.Max(0, -at.Y - delta)); return; }
-            }
+            public PlanGrid() { new WheelToPage(HorizontalScrollBar); }
+            protected override void OnMouseWheel(MouseEventArgs e) { var h = e as HandledMouseEventArgs; if (h != null) h.Handled = true; PageScroll.Wheel(this, e.Delta); }
         }
 
         static Label BarLabel(string text)
@@ -447,6 +440,7 @@ namespace KPSH
             var cmp = Advisor.Compare(rec, advice);
             var ct = p.Table(new[] { "Plan", "Frees on " + sys, sys + " free after", "Target", "Moved off", "Changes", "Cannot be undone", "By hand" },
                              new[] { 200, 110, 110, 90, 95, 80, 140, 80 }, 34 + cmp.Count * 21, 0);
+            ct.AllRows = true;
             foreach (var c in cmp)
             {
                 var it = Row(c.Id == "recommended" ? "Recommended" : c.Name, Fmt.Bytes(c.SystemFreed), Fmt.Bytes(c.SystemFreeAfter), c.MeetsTarget ? "Reached" : "Not reached",
@@ -519,11 +513,19 @@ namespace KPSH
             p.Full(lg);
         }
 
+        // Turning the wheel over a clicked option scrolls the page; it must never change the plan. An open list keeps the wheel.
+        static void OptionWheel(object o, MouseEventArgs e)
+        {
+            var c = o as ComboBox; var h = e as HandledMouseEventArgs;
+            if (c == null || h == null || c.DroppedDown) return;
+            h.Handled = true; PageScroll.Wheel(c, e.Delta);
+        }
+
         void OptionsGrid(PageBuilder p, List<Suggestion> items, PlanState st)
         {
             var g = new PlanGrid
             {
-                AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false, RowHeadersVisible = false, ScrollBars = ScrollBars.None,
+                AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false, RowHeadersVisible = false, ScrollBars = ScrollBars.Horizontal,
                 AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None, BackgroundColor = Theme.Page,
                 BorderStyle = BorderStyle.FixedSingle, EditMode = DataGridViewEditMode.EditOnEnter, SelectionMode = DataGridViewSelectionMode.CellSelect, MultiSelect = false,
                 Font = Theme.Body, GridColor = Theme.Border, Margin = new Padding(0, 4, 0, 8), ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
@@ -533,12 +535,12 @@ namespace KPSH
             g.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             g.DefaultCellStyle.SelectionBackColor = Theme.AccentLight; g.DefaultCellStyle.SelectionForeColor = Theme.Text;
             Func<string, int, DataGridViewColumn> text = (h, w) => new DataGridViewTextBoxColumn { HeaderText = h, Width = w, ReadOnly = true, SortMode = DataGridViewColumnSortMode.NotSortable };
-            g.Columns.Add(text("Item", 220));
+            g.Columns.Add(text("Item", 200));
             g.Columns.Add(text("Size", 90));
             g.Columns.Add(new DataGridViewComboBoxColumn { HeaderText = "Option", Width = 260, FlatStyle = FlatStyle.Flat, DisplayStyle = DataGridViewComboBoxDisplayStyle.DropDownButton });
             g.Columns.Add(text("Frees", 85));
             g.Columns.Add(text("Risk", 70));
-            var why = text("Why", 300); why.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill; why.MinimumWidth = 200;
+            var why = text("Why", 300); why.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill; why.MinimumWidth = 190;   // the table just fits the window at its starting size
             g.Columns.Add(why);
             foreach (var s in items)
             {
@@ -577,6 +579,7 @@ namespace KPSH
                 App.OnUi(Raise);
             };
             g.DataError += (o, e) => { e.ThrowException = false; };
+            g.EditingControlShowing += (o, e) => { e.Control.MouseWheel -= OptionWheel; e.Control.MouseWheel += OptionWheel; };
             g.CellDoubleClick += (o, e) =>
             {
                 if (e.RowIndex < 0 || e.ColumnIndex == 2) return;
@@ -589,6 +592,7 @@ namespace KPSH
             {
                 int h = g.ColumnHeadersHeight + 2;
                 foreach (DataGridViewRow row in g.Rows) h += row.Height;
+                if (g.Columns.GetColumnsWidth(DataGridViewElementStates.Visible) > g.ClientSize.Width - 2) h += SystemInformation.HorizontalScrollBarHeight;   // too wide: the bar at the bottom
                 if (g.Height == h) return;
                 g.Height = h;
                 // the page keeps the old scroll extent unless it is laid out again once the table has its final height
@@ -665,6 +669,7 @@ namespace KPSH
             var cols = new List<string> { "Category" }; cols.AddRange(letters2); cols.Add("All drives");
             var widths = new List<int> { 220 }; widths.AddRange(letters2.Select(l => 100)); widths.Add(110);
             var ct = p.Table(cols.ToArray(), widths.ToArray(), 34 + catalog.Categories.Count * 21, 0);
+            ct.AllRows = true;
             foreach (var c in catalog.Categories)
             {
                 var cells = new List<string> { c.Name };
@@ -924,25 +929,25 @@ namespace KPSH
             p.Panel.Controls.Add(pick);
 
             p.Section("Largest folders");
-            var folders = p.Table(new[] { "Folder", "Size", "Cloud only", "Files", "Last change" }, new[] { 560, 80, 90, 80, 100 }, 360, 0);
+            var folders = p.Table(new[] { "Size", "Cloud only", "Files", "Last change", "Folder" }, new[] { 80, 90, 80, 100, 540 }, 360);
             p.Section("Large files (500 MB and more)");
-            var files = p.Table(new[] { "File", "Size", "Last change" }, new[] { 660, 80, 100 }, 240, 0);
+            var files = p.Table(new[] { "Size", "Last change", "File" }, new[] { 80, 100, 660 }, 240);
             p.Section("Not counted");
-            var other = p.Table(new[] { "Path", "Why" }, new[] { 620, 200 }, 180, 0);
+            var other = p.Table(new[] { "Why", "Path" }, new[] { 200, 620 }, 180);
 
             Action fill = () =>
             {
                 var d = report.Drives[Math.Max(0, pick.SelectedIndex)];
                 folders.BeginUpdate(); folders.Items.Clear();
                 foreach (var f in d.FolderStats.Where(f => f.Depth > 0).Take(400))
-                    folders.Items.Add(new ListViewItem(new[] { new string(' ', (f.Depth - 1) * 3) + f.Path, Fmt.Bytes(f.Bytes), f.CloudBytes > 0 ? Fmt.Bytes(f.CloudBytes) : "", f.Files.ToString("N0"), Fmt.Date(f.LastWrite) }) { Tag = f.Path });
+                    folders.Items.Add(new ListViewItem(new[] { Fmt.Bytes(f.Bytes), f.CloudBytes > 0 ? Fmt.Bytes(f.CloudBytes) : "", f.Files.ToString("N0"), Fmt.Date(f.LastWrite), new string(' ', (f.Depth - 1) * 3) + f.Path }) { Tag = f.Path });
                 folders.EndUpdate();
                 files.BeginUpdate(); files.Items.Clear();
-                foreach (var f in d.BigFiles) files.Items.Add(new ListViewItem(new[] { f.Path, Fmt.Bytes(f.Bytes), Fmt.Date(f.LastWrite) }) { Tag = Path.GetDirectoryName(f.Path) });
+                foreach (var f in d.BigFiles) files.Items.Add(new ListViewItem(new[] { Fmt.Bytes(f.Bytes), Fmt.Date(f.LastWrite), f.Path }) { Tag = Path.GetDirectoryName(f.Path) });
                 files.EndUpdate();
                 other.BeginUpdate(); other.Items.Clear();
-                foreach (var l in d.Links.Take(300)) other.Items.Add(new ListViewItem(new[] { l.Path, Cap(l.Kind) }) { Tag = Path.GetDirectoryName(l.Path) });
-                foreach (var x in d.Denied.Take(300)) other.Items.Add(new ListViewItem(new[] { x, "Access denied" }) { ForeColor = Theme.Muted });
+                foreach (var l in d.Links.Take(300)) other.Items.Add(new ListViewItem(new[] { Cap(l.Kind), l.Path }) { Tag = Path.GetDirectoryName(l.Path) });
+                foreach (var x in d.Denied.Take(300)) other.Items.Add(new ListViewItem(new[] { "Access denied", x }) { ForeColor = Theme.Muted });
                 other.EndUpdate();
             };
             pick.SelectedIndexChanged += delegate { fill(); };
@@ -970,12 +975,12 @@ namespace KPSH
             bool prefetch = report.Admin != null && report.Admin.Prefetch.Count > 0;
 
             p.Section("Programs (" + report.Programs.Count + ")");
-            var lv = p.Table(new[] { "Program", "Publisher", "Size", "Folder", "Last run", "Installed" }, new[] { 240, 150, 80, 330, 90, 90 }, 380, 3);
+            var lv = p.Table(new[] { "Program", "Publisher", "Size", "Last run", "Installed", "Folder" }, new[] { 240, 150, 80, 90, 90, 330 }, 380);
             foreach (var g in report.Programs.OrderByDescending(x => x.Bytes))
             {
                 string inst = g.InstallDate != null && g.InstallDate.Length == 8 ? g.InstallDate.Substring(0, 4) + "-" + g.InstallDate.Substring(4, 2) + "-" + g.InstallDate.Substring(6) : "-";
                 var it = new ListViewItem(new[] { g.Name, g.Publisher ?? "", g.Bytes >= 0 ? Fmt.Bytes(g.Bytes) : (g.RegistrySizeKb > 0 ? "~" + Fmt.Bytes(g.RegistrySizeKb * 1024) : "-"),
-                                                  g.Location.Length > 0 ? g.Location : "(not found)", prefetch ? Fmt.Date(g.LastRun) : "needs admin", inst });
+                                                  prefetch ? Fmt.Date(g.LastRun) : "needs admin", inst, g.Location.Length > 0 ? g.Location : "(not found)" });
                 if (g.Location.Length == 0) it.ForeColor = Theme.Muted;
                 lv.Items.Add(it);
             }
@@ -1002,6 +1007,7 @@ namespace KPSH
             if (report == null) { p.Note("Scan first (Overview tab)."); return p.Panel; }
             var s = report.Space;
             var lv = p.Table(new[] { "Item", "Value" }, new[] { 260, 640 }, 40 + 16 * 22);
+            lv.AllRows = true;
             Func<int, string> onOff = v => v == 1 ? "On" : v == 0 ? "Off" : "Unknown";
             lv.Items.Add(Row("Page file", s.PagefileAutomatic ? "Managed by Windows" : "Set by hand: " + string.Join("; ", s.PagingFiles.ToArray())));
             foreach (var u in s.PagefileUsage) lv.Items.Add(Row("   in use", u));

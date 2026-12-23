@@ -197,26 +197,18 @@ namespace KPSH
             Panel.Controls.Add(l); return l;
         }
 
-        /// <summary>A simple read-only table.</summary>
-        public ListView Table(string[] columns, int[] widths, int height)
+        /// <summary>A simple read-only table; the last column takes the space that is left.</summary>
+        public PageTable Table(string[] columns, int[] widths, int height)
         {
             return Table(columns, widths, height, columns.Length - 1);
         }
 
-        /// <summary>A table whose column <paramref name="stretch"/> takes whatever width the others leave, so every
-        /// column header stays visible in a narrow window (long paths are cut with "..." instead).</summary>
-        public ListView Table(string[] columns, int[] widths, int height, int stretch)
+        /// <summary>A table whose column <paramref name="stretch"/> takes the space the others leave. Put a column with long
+        /// text (a path) last: then a bar at the bottom reaches its end and the other columns stay in view.</summary>
+        public PageTable Table(string[] columns, int[] widths, int height, int stretch)
         {
-            var lv = new ListView { View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, Font = Theme.Body,
-                                    Height = height, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 4, 0, 8), ShowItemToolTips = true };
-            for (int i = 0; i < columns.Length; i++) lv.Columns.Add(columns[i], widths[i]);
-            Full(lv);
-            lv.Resize += delegate
-            {
-                int used = 0; for (int i = 0; i < lv.Columns.Count; i++) if (i != stretch) used += lv.Columns[i].Width;
-                lv.Columns[stretch].Width = Math.Max(120, lv.ClientSize.Width - used - SystemInformation.VerticalScrollBarWidth - 4);
-            };
-            return lv;
+            var t = new PageTable(columns, widths, height, stretch);
+            Full(t); return t;
         }
     }
 }
