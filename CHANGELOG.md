@@ -4,6 +4,16 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-23
+Scrolling over tables, and tables you can see in full.
+### Changed
+- **The mouse wheel always scrolls the page,** also with the pointer over a table or list. It used to stop at every table.
+- A table that is too long or too wide shows a bar at its side or bottom, to drag with the mouse. Tables that fit have no bars.
+- Columns are as wide as their longest text, so nothing is cut off with "...". In Storage, the folder or file path is now the last column, so sizes and dates stay in view.
+### Fixed
+- The tables on the Storage plan page cut off the "Why" column.
+- Turning the wheel over an option you had just clicked in the Storage plan could change it.
+
 ## [1.2.1] - 2026-12-21
 A stronger fix for a worn mouse wheel.
 ### Changed
