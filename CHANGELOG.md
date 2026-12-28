@@ -3,6 +3,8 @@
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- **Lighting:** a new page for the lights in the PC tower. It lists the light controllers it finds, their driver and the maker's official software, which it can install after you say yes. On ASUS motherboards with Armoury Crate it also sets the lights: on or off, one colour, a colour cycle, or a pattern that moves between your own colours, with speed and brightness, for all lights together or for each group. It starts switched off; when you switch it off again or close the app, ASUS gets the lights back.
 
 ## [1.2.2] - 2026-12-23
 Scrolling over tables, and tables you can see in full.

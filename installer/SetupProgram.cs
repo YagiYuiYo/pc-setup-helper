@@ -96,7 +96,7 @@ namespace KPSH.Setup
             AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi;
             Font = new Font("Segoe UI", 10f); BackColor = Color.White;
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(620, 500);
+            ClientSize = new Size(620, 590);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             title.Dock = DockStyle.Top; title.Height = 64; title.Padding = new Padding(26, 20, 0, 0); title.Font = new Font("Segoe UI Semibold", 16f); title.ForeColor = Accent; title.UseMnemonic = false;
             bar.Dock = DockStyle.Bottom; bar.Height = 62; bar.FlowDirection = FlowDirection.RightToLeft; bar.Padding = new Padding(18, 13, 18, 0); bar.BackColor = Color.FromArgb(245, 244, 250);

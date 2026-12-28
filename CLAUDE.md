@@ -6,7 +6,7 @@ Instructions for Claude Code sessions working on this repository. Read before ch
 PC Setup Helper is a Windows tray app (WinForms, C#) that sets up and controls the owner's peripherals and keeps unwanted software out.
 Developed by **Katherina X. Kexin**. Licence: GPL-3.0. The GitHub repo is going public: treat every commit as published.
 
-Modules (one file each in `src/Modules/`): Camera (tabs: Focus, Image & exposure, Features; controls in `CameraImage.cs`), Mouse (button choices in `ButtonMap.cs`; malfunction check and fixes in `MouseHealth.cs` (tested) and `MouseCompensation.cs`), Keyboard & hotkeys (tabs: Keyboard map, Windows hotkeys, App hotkeys, Live check), Input language, Devices (tabs: Devices, Headset), Storage (tabs: Overview, Plan, Folders & files, Programs & games, Windows space; engine in `src/Storage/`, cleanup rules in `rules/storage-rules.json`), Sogou guard, Template ("+ Your next module").
+Modules (one file each in `src/Modules/`): Camera (tabs: Focus, Image & exposure, Features; controls in `CameraImage.cs`), Mouse (button choices in `ButtonMap.cs`; malfunction check and fixes in `MouseHealth.cs` (tested) and `MouseCompensation.cs`), Keyboard & hotkeys (tabs: Keyboard map, Windows hotkeys, App hotkeys, Live check), Input language, Devices (tabs: Devices, Headset), Lighting (tabs: Control panel, Lights & software; engine in `src/Lighting/`), Storage (tabs: Overview, Plan, Folders & files, Programs & games, Windows space; engine in `src/Storage/`, cleanup rules in `rules/storage-rules.json`), Sogou guard, Template ("+ Your next module").
 
 ## Layout
 ```
@@ -15,6 +15,7 @@ src/Core/               AppCore (Paths, Settings, Log, Hooks, HotkeyWindow, Star
 src/UI/                 Theme + PageBuilder (Ui.cs), Tables (PageTable, PageList: the wheel scrolls the page; tested), Charts (segmented bars, legend), MainForm, KeyboardView, SubTabs
 src/Modules/            one class per sidebar page
 src/Hotkeys/            hotkey text/probe, Windows + app hotkey catalogue, the hotkey tabs and dialogs
+src/Lighting/           LightScan (USB numbers to maker and software), LightLook (colours per moment), LightEngine (one thread; ASUS through COM aura.sdk.1)
 src/Storage/            storage engine: Walker (file walk), Inventory (disks, programs, games, Windows space), Scan (report),
                         Rules (catalogue + path tokens), Classifier (findings, categories), Recommender (roles, suggestions, presets),
                         Advisor (habits, recommended plan, target, comparison, saved plan in data\storage-plan.json),

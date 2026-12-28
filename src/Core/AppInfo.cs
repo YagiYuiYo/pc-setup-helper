@@ -28,6 +28,7 @@ namespace KPSH
             new[] { "camera", "Camera", "Focus hotkeys (Ctrl + Alt + F and Ctrl + Alt + L) and webcam image controls." },
             new[] { "mouse", "Mouse", "Choose what the extra mouse buttons do (side buttons start as Page Down / Page Up); checks the mouse for a worn wheel or button and makes up for it." },
             new[] { "keyboard", "Keyboard remaps", "Scroll Lock = mute, Pause = play / pause, Menu = next track, Insert = off." },
+            new[] { "lighting", "Lighting", "Colours for the lights in the tower (ASUS motherboards). Off: they stay as they are." },
             new[] { "sogouguard", "Sogou guard", "Stops four Sogou add-ons from installing themselves. Sogou Pinyin keeps working." } };
     }
 }

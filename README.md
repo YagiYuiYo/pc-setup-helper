@@ -17,6 +17,7 @@
 | **Input language** | English + Sogou, Ctrl+Shift switch, repair / undo | Language and IME manager |
 | **Protection** | Sogou guard: blocked install folders, install-attempt log | Permission ledger: every new program, startup entry, service, scheduled task, browser-setting change is caught, explained and reversible |
 | **Devices** | Live inventory of USB, Bluetooth and monitors with plug / unplug tracking; driver updates through Windows Update and official vendor apps through winget, each after a click of consent; headset on/off | Same, for any PC |
+| **Lighting** | Finds the light controllers in the tower, their driver and official software; on ASUS motherboards with Armoury Crate, sets the colours: one colour, colour cycle, moving colours | More makers; colours for apps |
 | **Storage** | Scans every drive, explains where the space goes, plans for a free-space target and carries the plan out through a script you can read, dry-run, run step by step and undo (see below) | Same, plus leftovers of uninstalled programs and startup clutter |
 
 ## Principles
@@ -45,7 +46,7 @@ Safety rules the storage code keeps (proved by the tests, see [docs/ACCEPTANCE.m
 ## Install
 
 1. Download `PC-Setup-Helper-Setup-....exe` from the [latest release](https://github.com/YagiYuiYo/pc-setup-helper/releases/latest). It is not signed yet, so Windows may say "unknown publisher"; `SHA256SUMS.txt` beside it has the file's checksum.
-2. Run it and choose a folder. Tick the parts you want switched on (Devices, Camera, Mouse, Keyboard remaps, Sogou guard; only Devices, which just looks, is ticked for you), then the **desktop shortcut**, **Start menu shortcut** and **Start with Windows**.
+2. Run it and choose a folder. Tick the parts you want switched on (Devices, Camera, Mouse, Keyboard remaps, Lighting, Sogou guard; only Devices, which just looks, is ticked for you), then the **desktop shortcut**, **Start menu shortcut** and **Start with Windows**.
 
 It installs for you only, without administrator permission. **Updates:** the app tells you once when there is a new version; **Settings & logs > About > Download and install** gets it. Your settings and logs stay. To remove the app, use Windows Settings > Apps; the uninstaller asks whether to delete your settings and logs too.
 
@@ -61,6 +62,8 @@ The app goes online only for the update check (GitHub), feedback and crash repor
 
 A build made from this repository has no feedback address, so it offers to copy the text instead ([docs/FEEDBACK-SETUP.md](docs/FEEDBACK-SETUP.md)). You can also use [GitHub issues](https://github.com/YagiYuiYo/pc-setup-helper/issues), which everyone can read.
 
+The list of light controllers uses USB numbers from [OpenRGB](https://openrgb.org) (GPL-2.0-or-later).
+
 This project is independent of Microsoft, Google, Sogou, Tencent and the hardware makers it mentions; their names belong to them.
 
 ## Repository layout
@@ -70,8 +73,9 @@ src/
   Program.cs            entry point and the list of modules
   Core/                 hooks, hotkeys, settings, log, module base class
   UI/                   window, page builder, charts, interactive keyboard, sub-tabs
-  Modules/              one file per sidebar page (Camera, Mouse, Keyboard, Language, Devices, Storage, SogouGuard, Template)
+  Modules/              one file per sidebar page (Camera, Mouse, Keyboard, Language, Devices, Lighting, Storage, SogouGuard, Template)
   Hotkeys/              hotkey catalogue, probe, and the hotkey tabs
+  Lighting/             light scan, looks and the engine that sends them
   Storage/              storage engine: scan, inventory, rules, recommendation, plan, script
 rules/                  storage cleanup rules (storage-rules.json), read at run time
 tests/                  console test runner and made-up fixtures (run tests\run-tests.bat)

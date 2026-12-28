@@ -2,6 +2,20 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2026-12-29 — Lighting, part 1
+**Found**
+- Writing to the AURA controller over USB (the commands OpenRGB documents) does not work beside ASUS's LightingService: it redraws its own effect some 500 times a second and paints over everything. ASUS's own interface, the COM object `aura.sdk.1` installed with Armoury Crate, makes the service step aside, and `ReleaseControl` brings its effect back.
+- Its `Enumerate` takes 5.3 s and cannot be interrupted; setting 120 LEDs takes 10-20 ms. Fans on one connector mirror each other, and the controller reports 120 LEDs whatever is connected, so the real number has to be counted by eye.
+**Done**
+- `src/Lighting/`: `LightScan` (USB numbers to maker and software, tested with made-up PCs), `LightLook` (mode, colours, speed, brightness; the colour of every LED at one moment), `LightEngine` (one thread; 20 frames a second while something moves, otherwise one every 3 s; takes the lights again after a failure and after sleep) and `AuraOutput`. About 1 % of one core. Switching off while ASUS is still listing returns at once and hands back when it answers; on exit the app waits up to 8 s for that.
+- `Settings.KeepEarlierDefaults` leaves Lighting out: it is newer than the versions where everything started on.
+- The installer's window is taller, because the list of parts no longer fitted.
+**Decided**
+- No low-level driver (ADR-0002), so lights on memory modules and graphics cards are not found; the page says so. Other makers: found and their software offered, not controlled.
+- GIGABYTE and MSI are matched by USB vendor and motherboard maker, NZXT by vendor alone; their exact lists were not checked.
+**Open**
+- Part 2: colours for apps, after the owner has tried part 1. Only seen on one motherboard.
+
 ## 2026-12-23 — Scrolling over tables (for 1.2.2)
 **Found**
 - A Windows list view keeps the wheel for itself even when it has nothing to scroll. The plan tables had scroll bars switched off, so at the starting window size "Why" was cut.

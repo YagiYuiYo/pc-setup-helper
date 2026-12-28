@@ -45,13 +45,14 @@ namespace KPSH
                 App.Modules.Add(new KeyboardModule());
                 App.Modules.Add(new LanguageModule());
                 App.Modules.Add(new DevicesModule());
+                App.Modules.Add(new LightingModule());
                 App.Modules.Add(new StorageModule());
                 App.Modules.Add(new SogouGuardModule());
                 if (Paths.IsDevCopy) App.Modules.Add(new TemplateModule());   // how to add a module: needs the source
                 // ===================================================================
 
                 Hooks.Start();
-                var parts = new List<string>(); foreach (var m in App.Modules) if (m.CanDisable) parts.Add(m.Id);
+                var parts = new List<string>(); foreach (var m in App.Modules) if (m.CanDisable && !(m is LightingModule)) parts.Add(m.Id);   // newer than those versions: starts off
                 Settings.KeepEarlierDefaults(parts);
                 foreach (var m in App.Modules) m.Init();
 

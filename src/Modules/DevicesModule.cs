@@ -236,7 +236,7 @@ namespace KPSH
             return string.IsNullOrEmpty(own) ? "USB device" : own;
         }
 
-        static string BusName(ManagementObject o)
+        public static string BusName(ManagementObject o)
         {
             try
             {
@@ -250,7 +250,7 @@ namespace KPSH
             return null;
         }
 
-        static string DriverOf(string deviceId)
+        public static string DriverOf(string deviceId)
         {
             try
             {
