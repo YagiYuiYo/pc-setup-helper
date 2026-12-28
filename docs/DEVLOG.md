@@ -2,7 +2,7 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
-## 2026-12-29 — Lighting, part 2: colours for apps
+## 2026-12-29 — Lighting, part 2: colours for apps (for 1.3.0)
 **Done**
 - `AppLooks.cs`: the app list (program file name and look, in `lighting.apps`), the program in front (`FrontApp`, asked every 250 ms, only while an app in the list is on; for a Store app the program inside the frame) and `SteadyApp`, which counts an app only after half a second in front. `LightEngine.SetOverride` shows one look on all lights; "Lights on" off still wins.
 - Changing an app's look shows it on the lights for 6 seconds, because this app is in front while you edit.
@@ -14,7 +14,7 @@ Newest first. One entry per working session: what was done, what was found, what
 **Open**
 - Programs that run others (some games, Java apps) may be in front under another file name.
 
-## 2026-12-29 — Lighting, part 1
+## 2026-12-29 — Lighting, part 1 (for 1.3.0)
 **Found**
 - Writing to the AURA controller over USB (the commands OpenRGB documents) does not work beside ASUS's LightingService: it redraws its own effect some 500 times a second and paints over everything. ASUS's own interface, the COM object `aura.sdk.1` installed with Armoury Crate, makes the service step aside, and `ReleaseControl` brings its effect back.
 - Its `Enumerate` takes 5.3 s and cannot be interrupted; setting 120 LEDs takes 10-20 ms. Fans on one connector mirror each other, and the controller reports 120 LEDs whatever is connected, so the real number has to be counted by eye.
