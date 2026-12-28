@@ -2,6 +2,18 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2026-12-29 — Lighting, part 2: colours for apps
+**Done**
+- `AppLooks.cs`: the app list (program file name and look, in `lighting.apps`), the program in front (`FrontApp`, asked every 250 ms, only while an app in the list is on; for a Store app the program inside the frame) and `SteadyApp`, which counts an app only after half a second in front. `LightEngine.SetOverride` shows one look on all lights; "Lights on" off still wins.
+- Changing an app's look shows it on the lights for 6 seconds, because this app is in front while you edit.
+- `LookEditor`: the look controls, shared by the Control panel and Apps tabs.
+**Found**
+- Windows Forms moves a control that was hidden when its page was created to another place in the page when it is shown. `PageBuilder` now keeps the order in which controls were added, for every page.
+**Decided**
+- Which app is in front is never logged or saved.
+**Open**
+- Programs that run others (some games, Java apps) may be in front under another file name.
+
 ## 2026-12-29 — Lighting, part 1
 **Found**
 - Writing to the AURA controller over USB (the commands OpenRGB documents) does not work beside ASUS's LightingService: it redraws its own effect some 500 times a second and paints over everything. ASUS's own interface, the COM object `aura.sdk.1` installed with Armoury Crate, makes the service step aside, and `ReleaseControl` brings its effect back.
@@ -14,7 +26,7 @@ Newest first. One entry per working session: what was done, what was found, what
 - No low-level driver (ADR-0002), so lights on memory modules and graphics cards are not found; the page says so. Other makers: found and their software offered, not controlled.
 - GIGABYTE and MSI are matched by USB vendor and motherboard maker, NZXT by vendor alone; their exact lists were not checked.
 **Open**
-- Part 2: colours for apps, after the owner has tried part 1. Only seen on one motherboard.
+- Only seen on one motherboard.
 
 ## 2026-12-23 — Scrolling over tables (for 1.2.2)
 **Found**

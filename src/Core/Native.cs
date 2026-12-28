@@ -48,6 +48,19 @@ namespace KPSH
         [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
         [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
         [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+        [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern int GetWindowTextLength(IntPtr h);
+        [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+        public const uint GW_OWNER = 4;
+        [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint which);
+        public delegate bool WindowProc(IntPtr h, IntPtr l);
+        [DllImport("user32.dll")] public static extern bool EnumWindows(WindowProc fn, IntPtr l);
+        [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr parent, WindowProc fn, IntPtr l);
+        public const int DWMWA_CLOAKED = 14;
+        [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int what, out int value, int size);
+        public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+        [DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+        [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder path, ref int size);
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
         /// <summary>The pages are laid out for 100 % display scaling. On other settings Windows enlarges the whole window, with sharp
         /// text where it can (Windows 10 1809 and later), instead of the text alone growing out of its place.</summary>

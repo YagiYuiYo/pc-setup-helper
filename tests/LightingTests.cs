@@ -134,6 +134,41 @@ namespace KPSH.Tests
             Assert.True(e.Running && e.Stop(3000) && lights.Takes == lights.Releases, "every time they are taken they are handed back");
         }
 
+        public static void TestAppLooks()
+        {
+            var apps = new List<AppLook> { new AppLook { Exe = "chrome.exe", Name = "Google Chrome", Look = LightLook.Parse("Rainbow|FF0000|4|60") }, new AppLook { Exe = "a, b;c=d.exe", Name = "What*is? this", On = false } };
+            string kept = AppLook.Write(apps); var back = AppLook.Read(kept);
+            Assert.True(back.Count == 2 && back[0].On && back[0].Name == "Google Chrome" && back[0].Look.ToString() == "Rainbow|FF0000|4|60", "kept: " + kept);
+            Assert.True(back[1].Exe == "a, b;c=d.exe" && back[1].Name == "Whatis this" && !back[1].On, "unusual names");
+            Assert.True(AppLook.Read(null).Count == 0 && AppLook.Read("").Count == 0 && AppLook.Read("x?y*z?*a*1*Single").Count == 0, "nothing or damaged");
+            Assert.Equal(1, AppLook.Read(kept.Split('?')[0] + "?" + kept.Split('?')[0]).Count, "the same app twice");
+            Assert.True(AppLook.Find(back, "CHROME.EXE") == back[0] && AppLook.Find(back, "") == null && AppLook.Find(back, null) == null, "capitals do not matter");
+            Assert.Equal("game", AppLook.NameFor("", "game.exe"), "no description"); Assert.Equal("game", AppLook.NameFor(null, "game.exe"), "no version information");
+            Assert.True(AppLook.NameFor("A program with a very long description that goes on and on", "x.exe") == "A program with a very long", "long names end at a word: " + AppLook.NameFor("A program with a very long description that goes on and on", "x.exe"));
+        }
+
+        public static void TestSwitchingPastAnApp()
+        {
+            var s = new SteadyApp(); Assert.True(s.Feed(null, 0) == null, "nothing yet"); Assert.Equal("a", s.Feed("a", 0), "the first one counts at once");
+            Assert.Equal("a", s.Feed("b", 1000), "just arrived"); Assert.Equal("a", s.Feed("c", 1250), "switched past b"); Assert.Equal("a", s.Feed("c", 1600), "not long enough");
+            Assert.Equal("a", s.Feed(null, 1700), "nothing in front for a moment"); Assert.Equal("c", s.Feed("C", 1750).ToLower(), "stayed there");
+            s.Forget(); Assert.Equal("d", s.Feed("d", 1800), "after a break it starts again");
+        }
+
+        public static void TestAppLookOnTheLights()
+        {
+            var lights = new MadeUpLights(); var e = new LightEngine(lights);
+            e.SetLook("a", LightLook.Parse("Single|FF0000|5|100")); e.SetLook("b", LightLook.Parse("Single|0000FF|5|100")); e.Start();
+            try
+            {
+                Until(() => lights.At(1).Length == 5, "lit"); e.SetOverride(LightLook.Parse("Single|00FF00|5|100"));
+                Until(() => lights.At(0)[0].G == 255 && lights.At(1)[0].G == 255 && lights.At(0)[0].R == 0, "both groups show the app's look");
+                e.SetOn(false); Until(() => lights.At(0)[0].G == 0 && lights.At(1)[0].G == 0, "lights off stays dark"); e.SetOn(true);
+                e.SetOverride(null); Until(() => lights.At(0)[0].R == 255 && lights.At(1)[0].B == 255, "each group has its own colour again");
+            }
+            finally { e.Stop(3000); }
+        }
+
         public static void TestNames()
         {
             Assert.Equal("Addressable header 2", AuraOutput.NameOf(0x11000, "AddressableStrip 2", 2), "a header");

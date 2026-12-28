@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 namespace KPSH
 {
-    public class LightingModule : ModuleBase
+    public partial class LightingModule : ModuleBase
     {
         public override string Id { get { return "lighting"; } }
         public override string Title { get { return "Lighting"; } }
@@ -36,6 +36,7 @@ namespace KPSH
                 foreach (var z in engine.Zones) { engine.SetPerItem(z.Key, PerItem(z)); Send(z); }
                 Raise();
             });
+            StartApps();
             save = new System.Windows.Forms.Timer { Interval = 400 };
             save.Tick += delegate { save.Stop(); SaveLooks(); };
         }
@@ -45,7 +46,7 @@ namespace KPSH
         protected override void OnEnable()
         {
             if (!AuraOutput.Installed) { Raise(); return; }
-            engine.SetOn(lit); engine.Start();
+            engine.SetOn(lit); engine.Start(); WatchApps();
             SystemEvents.PowerModeChanged += Woke;
             Raise();
         }
@@ -55,7 +56,7 @@ namespace KPSH
 
         void HandBack(int waitMs)
         {
-            SystemEvents.PowerModeChanged -= Woke;
+            SystemEvents.PowerModeChanged -= Woke; watch.Stop();
             if (engine.Running) Log.Info(Id, engine.Stop(waitMs) ? "lights handed back" : "lights are handed back when ASUS's software answers");
             else engine.Stop(waitMs);
             if (save.Enabled) { save.Stop(); SaveLooks(); }
@@ -73,13 +74,12 @@ namespace KPSH
                 if (engine.Error != null) return "The lights cannot be reached; trying again";
                 if (engine.Zones.Count == 0) return "Reaching the lights...";
                 if (!lit) return "Lights off";
-                return same ? ModeNames[(int)Look(All).Mode] : "On, set for each group of lights";
+                if (shown != null) return "The look for " + shown.Name;
+                return same ? LookEditor.ModeNames[(int)Look(All).Mode] : "On, set for each group of lights";
             }
         }
 
         // ---------- looks and names ----------
-        static readonly string[] ModeNames = { "One colour", "Colour cycle", "Moving colours", "Rainbow" };
-
         LightLook Look(string key)
         {
             LightLook l;
@@ -92,8 +92,8 @@ namespace KPSH
         }
 
         void Send(LightZone z) { engine.SetLook(z.Key, Look(same ? All : z.Key)); }
-        void Changed() { foreach (var z in engine.Zones) Send(z); save.Stop(); save.Start(); App.RaiseStatusChanged(); }
-        void SaveLooks() { foreach (var l in looks) Settings.Set("lighting.look." + l.Key, l.Value.ToString()); }
+        void Changed() { if (preview != null) { preview = null; WatchApps(); } foreach (var z in engine.Zones) Send(z); save.Stop(); save.Start(); App.RaiseStatusChanged(); }
+        void SaveLooks() { foreach (var l in looks) Settings.Set("lighting.look." + l.Key, l.Value.ToString()); Settings.Set("lighting.apps", AppLook.Write(apps)); }
 
         static string NameOf(LightZone z) { return Settings.Get("lighting.name." + z.Key, z.DefaultName); }
         static int PerItem(LightZone z) { return Math.Max(1, Math.Min(z.Leds, Settings.GetInt("lighting.leds." + z.Key, LightEngine.DefaultPerItem))); }
@@ -102,7 +102,8 @@ namespace KPSH
         public override Control CreatePage()
         {
             var tabs = new SubTabs();
-            tabs.Add("Control panel", () => ControlTab(() => tabs.Select(1)));
+            tabs.Add("Control panel", () => ControlTab(() => tabs.Select(2)));
+            tabs.Add("Apps", AppsTab);
             tabs.Add("Lights & software", SoftwareTab);
             return tabs;
         }
@@ -114,7 +115,7 @@ namespace KPSH
             if (!AuraOutput.Installed)
             {
                 p.Section("Not available on this PC");
-                p.Note("The app can set the lights of ASUS motherboards, through ASUS's own lighting software (Armoury Crate), which is not installed here. The other tab shows the light controllers found in this PC and the official software for them.");
+                p.Note("The app can set the lights of ASUS motherboards, through ASUS's own lighting software (Armoury Crate), which is not installed here. The last tab shows the light controllers found in this PC and the official software for them.");
                 p.Buttons("Show my lights and their software", showSoftware);
                 return p.Panel;
             }
@@ -137,22 +138,12 @@ namespace KPSH
             });
             groups = new ChoiceRow(); p.Panel.Controls.Add(groups);
             groups.Chosen += i => { var z = engine.Zones; if (i < z.Count) { editing = z[i].Key; show(); } };
-            var modes = new ChoiceRow(); modes.Set(ModeNames, 0); p.Panel.Controls.Add(modes);
-            var help = p.Note(ModeHelp[0]);
-            var swatches = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 2, 0, 4) }; p.Panel.Controls.Add(swatches);
-            var speed = new SliderRow("Speed", 1, 10, v => v == 1 ? "1 (slowest)" : v == 10 ? "10 (fastest)" : v.ToString()); p.Full(speed);
-            var bright = new SliderRow("Brightness", 5, 100, v => v + " %"); p.Full(bright);
-            modes.Chosen += i => { Look(editing).Mode = (LightMode)i; if ((LightMode)i == LightMode.Moving && Look(editing).Colours.Count == 1) Look(editing).Colours.Add(Color.FromArgb(0, 160, 255)); Changed(); show(); };
-            speed.Changed += v => { Look(editing).Speed = v; Changed(); };
-            bright.Changed += v => { Look(editing).Brightness = v; Changed(); };
+            var editor = new LookEditor(p, Changed);
             show = () =>
             {
                 var zones = engine.Zones; if (!same && !zones.Any(z => z.Key == editing)) editing = zones.Count > 0 ? zones[0].Key : All;
                 groups.Visible = !same && zones.Count > 0; groups.Set(zones.Select(NameOf).ToArray(), Math.Max(0, zones.FindIndex(z => z.Key == editing)));
-                var look = Look(editing); modes.Select((int)look.Mode);
-                help.Text = ModeHelp[(int)look.Mode]; help.Height = PageBuilder.MeasureHeight(help.Text, Theme.Body, help.Width);
-                speed.Set(look.Speed); bright.Set(look.Brightness); speed.Visible = look.Moves; swatches.Visible = look.UsesColours;
-                FillSwatches(swatches, look, () => App.OnUi(() => { Changed(); show(); }));   // later: the button that was clicked is replaced
+                editor.Show(Look(editing));
             };
 
             // ----- groups -----
@@ -172,37 +163,6 @@ namespace KPSH
             Action update = () => { if (rows.IsDisposed) return; show(); fillRows(); };
             ZonesChanged += update; rows.Disposed += delegate { ZonesChanged -= update; };
             return p.Panel;
-        }
-
-        static readonly string[] ModeHelp = {
-            "All LEDs show this colour. Click the colour to change it.",
-            "All LEDs have the same colour, which slowly changes through the whole rainbow.",
-            "The LEDs blend from one of your colours to the next, and the pattern moves along the fan or strip. Click a colour to change it.",
-            "All colours of the rainbow at once, moving along the fan or strip." };
-
-        static void FillSwatches(FlowLayoutPanel box, LightLook look, Action changed)
-        {
-            box.SuspendLayout(); while (box.Controls.Count > 0) box.Controls[0].Dispose();
-            int shown = look.Mode == LightMode.Single ? 1 : look.Colours.Count;
-            for (int i = 0; i < shown; i++)
-            {
-                int at = i;
-                var b = new Button { Size = new Size(64, 40), BackColor = look.Colours[i], FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Margin = new Padding(0, 0, 10, 0), AccessibleName = "Colour " + (i + 1) };
-                b.FlatAppearance.BorderColor = Theme.Muted; b.FlatAppearance.MouseOverBackColor = look.Colours[i]; b.FlatAppearance.MouseDownBackColor = look.Colours[i];
-                b.Click += delegate { Color c; if (Pick(look.Colours[at], out c)) { look.Colours[at] = c; changed(); } };
-                box.Controls.Add(b);
-            }
-            if (look.Mode == LightMode.Moving)
-            {
-                if (look.Colours.Count < LightLook.MostColours) box.Controls.Add(PageBuilder.MakeButton("Add a colour", () => { Color c; if (Pick(look.Colours.Last(), out c)) { look.Colours.Add(c); changed(); } }));
-                if (look.Colours.Count > 2) box.Controls.Add(PageBuilder.MakeButton("Remove the last colour", () => { look.Colours.RemoveAt(look.Colours.Count - 1); changed(); }));
-            }
-            box.ResumeLayout();
-        }
-
-        static bool Pick(Color now, out Color chosen)
-        {
-            using (var d = new ColorDialog { FullOpen = true, AnyColor = true, Color = now }) { bool ok = d.ShowDialog() == DialogResult.OK; chosen = d.Color; return ok; }
         }
 
         Control GroupRow(LightZone z, Action renamed)
@@ -280,61 +240,6 @@ namespace KPSH
                    "Fans and strips with their own remote or button on the case are not connected to the PC at all.");
             look();
             return p.Panel;
-        }
-    }
-
-    /// <summary>A row of buttons of which one is chosen.</summary>
-    public class ChoiceRow : FlowLayoutPanel
-    {
-        public event Action<int> Chosen;
-        public ChoiceRow() { AutoSize = true; WrapContents = true; Margin = new Padding(0, 4, 0, 4); }
-
-        public void Set(string[] names, int chosen)
-        {
-            if (!Controls.Cast<Control>().Select(c => c.Text).SequenceEqual(names))
-            {
-                SuspendLayout(); while (Controls.Count > 0) Controls[0].Dispose();
-                for (int i = 0; i < names.Length; i++) { int at = i; Controls.Add(PageBuilder.MakeButton(names[i], () => { Select(at); var h = Chosen; if (h != null) h(at); })); }
-                ResumeLayout();
-            }
-            Select(chosen);
-        }
-
-        public void Select(int chosen)
-        {
-            for (int i = 0; i < Controls.Count; i++) { Controls[i].BackColor = i == chosen ? Theme.Accent : Theme.AccentLight; Controls[i].ForeColor = i == chosen ? Color.White : Theme.Accent; }
-        }
-    }
-
-    /// <summary>A name, a slider and its value in words. The wheel scrolls the page and never changes the value.</summary>
-    public class SliderRow : Panel
-    {
-        readonly Label value; readonly WheelPassTrackBar bar; readonly Func<int, string> words; bool quiet;
-        public event Action<int> Changed;
-
-        public SliderRow(string name, int min, int max, Func<int, string> words)
-        {
-            this.words = words; Height = 40; Margin = new Padding(0, 2, 0, 2);
-            var l = new Label { UseMnemonic = false, Text = name, Font = Theme.Bold, ForeColor = Theme.Text, AutoSize = true, Location = new Point(0, 9) };
-            bar = new WheelPassTrackBar { Minimum = min, Maximum = max, TickStyle = TickStyle.None, AutoSize = false, Height = 30, BackColor = Theme.Page, Location = new Point(110, 6), LargeChange = Math.Max(1, (max - min) / 10) };
-            value = new Label { UseMnemonic = false, Font = Theme.Bold, ForeColor = Theme.Accent, AutoSize = true };
-            Controls.AddRange(new Control[] { l, bar, value });
-            bar.ValueChanged += delegate { Words(); if (!quiet) { var h = Changed; if (h != null) h(bar.Value); } };
-            Resize += delegate { bar.Width = Math.Max(120, Math.Min(420, Width - 240)); value.Location = new Point(bar.Right + 14, 9); };
-            Words();
-        }
-
-        void Words() { value.Text = words(bar.Value); }
-        public void Set(int v) { quiet = true; bar.Value = v; quiet = false; Words(); }
-    }
-
-    /// <summary>A number box whose wheel scrolls the page and never changes the number.</summary>
-    public class PageNumber : NumericUpDown
-    {
-        protected override void OnMouseWheel(MouseEventArgs e)
-        {
-            var h = e as HandledMouseEventArgs; if (h != null) h.Handled = true;
-            PageScroll.Wheel(this, e.Delta);
         }
     }
 }

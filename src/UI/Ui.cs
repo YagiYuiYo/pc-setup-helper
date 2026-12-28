@@ -1,5 +1,6 @@
 // Look and feel: colours, fonts, the on/off switch, and a page builder that keeps every page consistent.
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -71,9 +72,19 @@ namespace KPSH
             Panel.Dock = DockStyle.Fill; Panel.FlowDirection = FlowDirection.TopDown; Panel.WrapContents = false;
             Panel.AutoScroll = true; Panel.BackColor = Theme.Page; Panel.Padding = new Padding(Pad, 22, Pad, 22);
             Panel.Resize += delegate { Stretch(); };
-            Panel.ControlAdded += delegate { Stretch(); };
+            Panel.ControlAdded += (s, e) => { order.Add(e.Control); e.Control.VisibleChanged += delegate { KeepOrder(); }; Stretch(); };
+            Panel.ControlRemoved += (s, e) => order.Remove(e.Control);
             Panel.Layout += delegate { FitScrolling(); };
             Panel.HandleCreated += delegate { FitScrolling(); };
+        }
+
+        // Windows puts a control that was hidden when the page opened at the wrong place in the page once it is shown.
+        readonly List<Control> order = new List<Control>(); bool ordering;
+        void KeepOrder()
+        {
+            if (ordering || Panel.Disposing || Panel.IsDisposed || Panel.Controls.Count != order.Count) return; ordering = true;
+            try { for (int i = 0; i < order.Count; i++) if (Panel.Controls[i] != order[i]) Panel.Controls.SetChildIndex(order[i], i); }
+            finally { ordering = false; }
         }
 
         // Texts get their final height only after the resize, and a FlowLayoutPanel then scrolls too far or not far enough.

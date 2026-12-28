@@ -83,7 +83,7 @@ namespace KPSH
     {
         readonly ILightOutput output; readonly object gate = new object(); readonly AutoResetEvent wake = new AutoResetEvent(false);
         readonly Dictionary<string, LightLook> looks = new Dictionary<string, LightLook>(); readonly Dictionary<string, int> perItem = new Dictionary<string, int>();
-        List<LightZone> zones = new List<LightZone>(); Thread thread; volatile bool stop, retake; bool on = true; string error;
+        List<LightZone> zones = new List<LightZone>(); Thread thread; volatile bool stop, retake; bool on = true; string error; LightLook over;
         string countZone; int countLeds; DateTime countUntil;
 
         public const int DefaultPerItem = 16;
@@ -99,6 +99,8 @@ namespace KPSH
         public List<LightZone> Zones { get { lock (gate) return new List<LightZone>(zones); } }
 
         public void SetLook(string zone, LightLook look) { lock (gate) looks[zone] = look.Copy(); wake.Set(); }
+        /// <summary>One look for all lights in place of their own, until it is set to null.</summary>
+        public void SetOverride(LightLook look) { lock (gate) over = look == null ? null : look.Copy(); wake.Set(); }
         public void SetPerItem(string zone, int leds) { lock (gate) perItem[zone] = leds; wake.Set(); }
         public void SetOn(bool v) { lock (gate) on = v; wake.Set(); }
 
@@ -158,6 +160,7 @@ namespace KPSH
                         lock (gate)
                         {
                             if (!looks.TryGetValue(z.Key, out look)) look = new LightLook();
+                            if (over != null) look = over;
                             if (!perItem.TryGetValue(z.Key, out each)) each = DefaultPerItem;
                             lit = on; counting = DateTime.UtcNow < countUntil ? countZone : null; count = countLeds;
                         }
