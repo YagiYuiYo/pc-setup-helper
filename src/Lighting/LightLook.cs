@@ -7,7 +7,7 @@ using System.Linq;
 
 namespace KPSH
 {
-    public enum LightMode { Single, Cycle, Moving }
+    public enum LightMode { Single, Cycle, Moving, Rainbow }
 
     public class LightLook
     {
@@ -44,6 +44,8 @@ namespace KPSH
         static bool IsHex(string s) { int n; return s.Length == 6 && int.TryParse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out n); }
         static Color FromHex(string s) { int n = int.Parse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture); return Color.FromArgb(n >> 16, n >> 8 & 255, n & 255); }
 
+        /// <summary>The look uses the chosen colours (the others go through all colours).</summary>
+        public bool UsesColours { get { return Mode == LightMode.Single || Mode == LightMode.Moving; } }
         public bool Moves { get { return Mode != LightMode.Single; } }
 
         /// <summary>Seconds for one full round: 24 at speed 1 down to 1.5 at speed 10.</summary>
@@ -54,7 +56,10 @@ namespace KPSH
         {
             var frame = new Color[leds]; perItem = Math.Max(1, perItem);
             for (int i = 0; i < leds; i++)
-                frame[i] = Dim(Mode == LightMode.Single ? Colours[0] : Mode == LightMode.Cycle ? Hue(phase) : Blend((double)(i % perItem) / perItem + phase));
+            {
+                double at = (double)(i % perItem) / perItem + phase;
+                frame[i] = Dim(Mode == LightMode.Single ? Colours[0] : Mode == LightMode.Cycle ? Hue(phase) : Mode == LightMode.Rainbow ? Hue(at) : Blend(at));
+            }
             return frame;
         }
 

@@ -78,7 +78,7 @@ namespace KPSH
         }
 
         // ---------- looks and names ----------
-        static readonly string[] ModeNames = { "One colour", "Colour cycle", "Moving colours" };
+        static readonly string[] ModeNames = { "One colour", "Colour cycle", "Moving colours", "Rainbow" };
 
         LightLook Look(string key)
         {
@@ -151,7 +151,7 @@ namespace KPSH
                 groups.Visible = !same && zones.Count > 0; groups.Set(zones.Select(NameOf).ToArray(), Math.Max(0, zones.FindIndex(z => z.Key == editing)));
                 var look = Look(editing); modes.Select((int)look.Mode);
                 help.Text = ModeHelp[(int)look.Mode]; help.Height = PageBuilder.MeasureHeight(help.Text, Theme.Body, help.Width);
-                speed.Set(look.Speed); bright.Set(look.Brightness); speed.Visible = look.Moves; swatches.Visible = look.Mode != LightMode.Cycle;
+                speed.Set(look.Speed); bright.Set(look.Brightness); speed.Visible = look.Moves; swatches.Visible = look.UsesColours;
                 FillSwatches(swatches, look, () => App.OnUi(() => { Changed(); show(); }));   // later: the button that was clicked is replaced
             };
 
@@ -176,8 +176,9 @@ namespace KPSH
 
         static readonly string[] ModeHelp = {
             "All LEDs show this colour. Click the colour to change it.",
-            "All LEDs go through the rainbow together.",
-            "The LEDs blend from one of your colours to the next, and the pattern moves along the fan or strip. Click a colour to change it." };
+            "All LEDs have the same colour, which slowly changes through the whole rainbow.",
+            "The LEDs blend from one of your colours to the next, and the pattern moves along the fan or strip. Click a colour to change it.",
+            "All colours of the rainbow at once, moving along the fan or strip." };
 
         static void FillSwatches(FlowLayoutPanel box, LightLook look, Action changed)
         {

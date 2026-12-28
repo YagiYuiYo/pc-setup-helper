@@ -65,6 +65,15 @@ namespace KPSH.Tests
             Assert.True(LightLook.Parse("Moving||10|100").RoundSeconds < LightLook.Parse("Moving||1|100").RoundSeconds, "10 is faster than 1");
         }
 
+        public static void TestRainbow()
+        {
+            var look = LightLook.Parse("Rainbow|C80000|5|100"); Assert.True(look.Mode == LightMode.Rainbow && look.ToString() == "Rainbow|C80000|5|100" && look.Moves && !look.UsesColours, "kept in the settings");
+            var f = look.Frame(0, 24, 12);
+            Assert.True(f[0].ToArgb() == Color.Red.ToArgb() && f[4].G == 255 && f[4].R <= 1 && f[8].B == 255 && f[8].G <= 1, "red, green and blue at once, a third apart");
+            Assert.True(f.Take(12).Distinct().Count() == 12 && Enumerable.Range(0, 12).All(i => f[i] == f[i + 12]), "every LED its own colour, and the same on the next fan");
+            var g = look.Frame(0.25, 12, 12); Assert.True(Enumerable.Range(0, 9).All(i => Math.Abs(g[i].R - f[i + 3].R) <= 1 && Math.Abs(g[i].G - f[i + 3].G) <= 1), "it moves along");
+        }
+
         class MadeUpLights : ILightOutput
         {
             public int Takes, Releases, Frames, FailTakes, TakeMs; public bool FailShow; public readonly Dictionary<int, Color[]> Now = new Dictionary<int, Color[]>();

@@ -17,7 +17,7 @@
 | **Input language** | English + Sogou, Ctrl+Shift switch, repair / undo | Language and IME manager |
 | **Protection** | Sogou guard: blocked install folders, install-attempt log | Permission ledger: every new program, startup entry, service, scheduled task, browser-setting change is caught, explained and reversible |
 | **Devices** | Live inventory of USB, Bluetooth and monitors with plug / unplug tracking; driver updates through Windows Update and official vendor apps through winget, each after a click of consent; headset on/off | Same, for any PC |
-| **Lighting** | Finds the light controllers in the tower, their driver and official software; on ASUS motherboards with Armoury Crate, sets the colours: one colour, colour cycle, moving colours | More makers; colours for apps |
+| **Lighting** | Finds the light controllers in the tower, their driver and official software; on ASUS motherboards with Armoury Crate, sets the colours: one colour, colour cycle, moving colours, rainbow | More makers; colours for apps |
 | **Storage** | Scans every drive, explains where the space goes, plans for a free-space target and carries the plan out through a script you can read, dry-run, run step by step and undo (see below) | Same, plus leftovers of uninstalled programs and startup clutter |
 
 ## Principles
