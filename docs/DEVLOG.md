@@ -2,6 +2,12 @@
 
 Newest first. One entry per working session: what was done, what was found, what was decided, what is open.
 
+## 2027-01-01 — A shorter procedure
+**Done**
+- First real update with the 1.3.0 installer, from 1.2.2: settings, shortcuts and the start-up entry were kept, and the lights were taken 6 seconds after the start.
+**Decided**
+- Two questions per change: the plan before any code, and one combined question (merge, publish, update the installed copy) when it can be tried. Version number, changelog date and roadmap go into the change's own pull request instead of two more. `CLAUDE.md` and `RELEASING.md` have the details.
+
 ## 2026-12-29 — Lighting, part 2: colours for apps (for 1.3.0)
 **Done**
 - `AppLooks.cs`: the app list (program file name and look, in `lighting.apps`), the program in front (`FrontApp`, asked every 250 ms, only while an app in the list is on; for a Store app the program inside the frame) and `SteadyApp`, which counts an app only after half a second in front. `LightEngine.SetOverride` shows one look on all lights; "Lights on" off still wins.
